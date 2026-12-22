@@ -2,6 +2,7 @@
 import { compileScript, type ScriptInst } from './scriptfx';
 import { SRC, T, reads, writes, type GFx, type GraphSpec, type GStrip } from './graph';
 export const BLOCK = 128;
+function sameEvents(a: Float64Array, b?: Float64Array) { if (!b || a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; }
 /** fills L and R (n samples) for a streaming strip */
 export type FillInput = (g: GStrip, slot: number, L: Float32Array, R: Float32Array, n: number) => void;
 interface FxInst { h: number; type: number; params: number[]; ext: string; js?: number }
@@ -41,7 +42,7 @@ export class EngineHost {
       for (let i = 0; i < 10; i++) { const f = s.fx[i]; ex.strip_fx(sl, i, f ? this.fx.get(f.id)!.h : 0, f ? +f.bypass : 0, f ? f.sc : -1); const d = s.sends[i]; ex.strip_send(sl, i, d ? d.bus : -1, d ? +d.pre : 0, d ? wLat[d.bus] - post.get(s.id)! : 0); if (d) { ex.strip_param(sl, T.send + i, d.level); ex.strip_param(sl, T.sendMute + i, +d.mute); ex.strip_param(sl, T.sendPan + i, d.pan); } }
       for (const k in s.params) if (!p || p.params[k] !== s.params[k]) ex.strip_param(sl, +k, s.params[k]);
       ex.lanes_clear(sl); for (const l of s.lanes) { const q = ex.xmalloc(l.data.length * 8); new Float64Array(ex.memory.buffer, q, l.data.length).set(l.data); ex.lane_add(sl, l.target, q, l.data.length / 3); ex.xmfree(q); }
-      this.prev.set(s.id, s); if (s.events !== p?.events) this.evPos.delete(s.id); }
+      if (p?.events && !sameEvents(p.events, s.events)) this.noteEvent(s.id, 4, 0, 0); this.prev.set(s.id, s); if (s.events !== p?.events) this.evPos.delete(s.id); }
     const q = ex.xmalloc(g.order.length * 4 + 4); new Int32Array(ex.memory.buffer, q, g.order.length).set(g.order.map(i => this.slots.get(i)!)); ex.order_set(q, g.order.length); ex.xmfree(q); this.graph = g; this.lastEnd = -1;
   }
   /** After process(), a strip's post-fader signal and how late it is. Used for stems and track bounce. */
