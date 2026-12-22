@@ -1,0 +1,9 @@
+// Effect scripts. The user's code runs beside the engine, live and in offline renders alike.
+export interface ScriptInst { process(L: Float32Array, R: Float32Array, kL: Float32Array | null, kR: Float32Array | null, n: number): void; param(i: number, v: number): void; reset(): void; latency: number; error: string | null }
+/** The script returns { process, param?, reset?, latency? }. A script that throws, runs far too slowly or outputs invalid numbers is stopped and audio passes through. */
+export function compileScript(code: string, sr: number, onError: (msg: string) => void): ScriptInst {
+  const inst: ScriptInst = { process() {}, param() {}, reset() {}, latency: 0, error: null }; const fail = (e: unknown) => { inst.error = String((e as Error)?.message ?? e); inst.process = () => {}; inst.param = () => {}; inst.reset = () => {}; onError(inst.error); };
+  if (!code.trim()) return inst; const p: number[] = [];
+  try { const u = new Function('sampleRate', 'params', `"use strict";\n${code}`)(sr, p); if (typeof u?.process !== 'function') throw new Error('The script must return an object with a process function'); inst.latency = Math.max(0, Math.min(16384, Math.round(Number(u.latency) || 0)));
+    let budget = 0, span = 0; inst.process = (L, R, kL, kR, n) => { const t = Date.now(); try { u.process(L, R, n, kL, kR); } catch (e) { fail(e); return; } for (let i = 0; i < n; i++) if (!(Math.abs(L[i]) < 1e6) || !(Math.abs(R[i]) < 1e6)) { L.fill(0); R.fill(0); fail('The script produced invalid audio'); return; } budget += Date.now() - t; span += (n / sr) * 1000; if (span > 2000) { if (typeof (globalThis as any).AudioWorkletProcessor !== 'undefined' && budget > span * 0.7) fail('The script is too slow to run live'); budget = span = 0; } };
+    inst.param = (i, v) => { p[i] = v; try { u.param?.(i, v); } catch (e) { fail(e); } }; inst.reset = () => { try { u.reset?.(); } catch (e) { fail(e); } }; } catch (e) { fail(e); } return inst; }
