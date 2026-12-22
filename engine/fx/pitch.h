@@ -1,0 +1,32 @@
+#pragma once
+#include "common.h"
+// Phase vocoder with peak-locked phases. One set of rotations drives both channels, so the stereo image holds.
+// 0 semitones,1 cents,2 formant st,3 preserve formants,4 mix,5 output
+struct PitchShift:Fx{enum{N=2048,H=256,HB=N/2+1};Buf<float>iL,iR,oL,oR,re,im,w,mag,env,ce,ci,yr,yi,rot,prot;Buf<double>ph;Buf<int>pk,ppk;float st=0,ct=0,fm=0;bool pf=1;Smooth m,o;DelayLine dr[2];int c=0,wp=0;float nm=0;
+  PitchShift(){for(Buf<float>*b:{&iL,&iR,&oL,&oR,&re,&im,&w,&mag,&env,&ce,&ci,&yr,&yi})b->init(N);ph.init(HB);pk.init(HB);ppk.init(HB);for(int i=0;i<N;i++)w[i]=hann(i,N);nm=1.f/(N*(N/H)*.375f);m.time(20);o.time(20);for(auto&d:dr)d.init(N+64);}
+  int latency()override{return N;} void param(int i,float v)override{switch(i){case 0:st=v;break;case 1:ct=v;break;case 2:fm=v;break;case 3:pf=v>.5f;break;case 4:m.set(v*.01f);break;case 5:o.set(db2lin(v));}}
+  void reset()override{for(Buf<float>*b:{&iL,&iR,&oL,&oR})b->clear();ph.clear();ppk.clear();for(auto&d:dr)d.clear();c=wp=0;}
+  void frame(){const FFT&F=fftOf(N);for(int i=0;i<N;i++){int j=(wp+i)&(N-1);re[i]=iL[j]*w[i];im[i]=iR[j]*w[i];}F.run(re.p,im.p);float beta=fexp2((st+ct*.01f)/12),fr=fexp2(fm/12);
+    for(int k=0;k<HB;k++){int j=(N-k)&(N-1);float a=re[k]+re[j],b=im[k]-im[j],p=im[k]+im[j],q=re[j]-re[k];mag[k]=fsqrt(a*a+b*b+p*p+q*q)*.5f;}
+    bool ff=pf||fabs_(fm)>.01f;if(ff){for(int k=0;k<HB;k++)ce[k]=flog2(mag[k]+1e-7f);for(int k=1;k<N/2;k++)ce[N-k]=ce[k];ci.clear();F.run(ce.p,ci.p);int cut=(int)(SR*.0016f);for(int i=0;i<N;i++){int q=tmin(i,N-i);float g=q<cut?1.f:q<cut*3/2?1-(float)(q-cut)/(cut/2):0.f;ce[i]*=g/N;ci[i]=0;}F.run(ce.p,ci.p);for(int k=0;k<HB;k++)env[k]=ce[k];}
+    yr.clear();yi.clear();
+    // regions around each spectral peak move together
+    int np=0;static int P[HB];for(int k=2;k<HB-2;k++){float x=mag[k];if(x>mag[k-1]&&x>=mag[k+1]&&x>mag[k-2]&&x>=mag[k+2])P[np++]=k;}
+    int lo=0;for(int i=0;i<np;i++){int p=P[i],hi=HB-1;if(i+1<np){int q=P[i+1];float mn=1e30f;hi=p;for(int k=p;k<=q;k++)if(mag[k]<mn){mn=mag[k];hi=k;}}
+      float a=mag[p-1],b=mag[p],d=mag[p+1],off=clampv((d-a)/(2*(2*b-a-d)+1e-9f)*1.f,-.5f,.5f);double f=p+off,sh=f*(beta-1);int is=(int)dfloor(sh+.5);double prev=ph[p];double add=sh*H/N;double phi=prev+add;phi-=dfloor(phi);
+      float cr=fsin1((float)phi+.25f),sr=fsin1((float)phi);int s=1;(void)s;for(int k=lo;k<=hi;k++){pk[k]=p;int t=k+is;if(t<1||t>=HB-1)continue;float g=1;if(ff){float want=clampv((pf?t/fr:k/fr),0.f,HB-2.f);int wi=(int)want;float e=env[wi]+(env[wi+1]-env[wi])*(want-wi);g=fexp2(clampv(e-env[k],-10.f,6.f));}
+        int j=(N-k)&(N-1);float ar=(re[k]+re[j])*.5f,ai=(im[k]-im[j])*.5f,br=(im[k]+im[j])*.5f,bi=(re[j]-re[k])*.5f;float xr=(ar*cr-ai*sr)*g,xi=(ar*sr+ai*cr)*g,zr=(br*cr-bi*sr)*g,zi=(br*sr+bi*cr)*g;yr[t]+=xr-zi;yi[t]+=xi+zr;yr[N-t]+=xr+zi;yi[N-t]+=zr-xi;}
+      for(int k=lo;k<=hi;k++)rotN(k,phi);lo=hi+1;if(lo>=HB)break;}
+    F.inv(yr.p,yi.p);for(int i=0;i<N;i++){int j=(wp+i)&(N-1);oL[j]+=yr[i]*w[i]*nm;oR[j]+=yi[i]*w[i]*nm;}}
+  void rotN(int k,double v){ph[k]=v;}
+  void process(float*L,float*R,const float*,const float*,int n)override{for(int i=0;i<n;i++){dr[0].push(L[i]);dr[1].push(R[i]);int j=wp;iL[j]=L[i];iR[j]=R[i];float a=oL[j],b=oR[j];oL[j]=oR[j]=0;wp=(wp+1)&(N-1);if(++c==H){c=0;frame();}float k=m.next(),g=o.next();float x=dr[0].at(N),y=dr[1].at(N);L[i]=(x+(a-x)*k)*g;R[i]=(y+(b-y)*k)*g;}}};
+// 0 carrier(saw,pulse,noise,sidechain),1 note,2 chord(unison,fifth,major,minor,octaves),3 bands,4 attack,5 release,6 formant st,7 sibilance %,8 bandwidth,9 mix,10 output
+struct Vocoder:Fx{enum{M=40};int ca=0,nb=24,ch=0;float nt=45,at=.02f,re=.002f,fs=0,bw=1;Smooth sb,mx,o;float g1[M],g2[M],g3[M],k1[M],h1[M],h2[M],h3[M],k2[M];float s[2][2][2][M]={},q[2][2][M]={},env[M]={};double ph[4]={};Rng r;Svf sib;float fz=1;bool dirty=true;
+  Vocoder(){sb.time(20);mx.time(20);o.time(20);r.seed(8);sib.set(6000,.7);} void param(int i,float v)override{switch(i){case 0:ca=(int)(v+.5f);break;case 1:nt=v;break;case 2:ch=(int)(v+.5f);break;case 3:nb=clampv((int)(v+.5f),4,(int)M);dirty=1;break;case 4:at=tc(v);break;case 5:re=tc(v);break;case 6:fs=v;dirty=1;break;case 7:sb.set(v*.01f);break;case 8:bw=v*.01f;dirty=1;break;case 9:mx.set(v*.01f);break;case 10:o.set(db2lin(v));}}
+  void reset()override{memset(s,0,sizeof s);memset(q,0,sizeof q);memset(env,0,sizeof env);for(double&p:ph)p=0;sib.clear();r.seed(8);}
+  void design(){dirty=0;double a=dlog(90),b=dlog(9500),st=(b-a)/(nb-1),Q=1/(dexp(st/2)-dexp(-st/2))/bw;Q=clampv(Q,.7,30.0);for(int i=0;i<nb;i++){Svf f;double c=dexp(a+st*i);f.set(c,Q);g1[i]=f.a1;g2[i]=f.a2;g3[i]=f.a3;k1[i]=f.k;f.set(c*dpow(2,fs/12),Q);h1[i]=f.a1;h2[i]=f.a2;h3[i]=f.a3;k2[i]=f.k;}}
+  static INL void bank(int n,const float*in,float x,float*__restrict s1,float*__restrict s2,const float*__restrict a1,const float*__restrict a2,const float*__restrict a3,const float*__restrict k,float*__restrict out){for(int i=0;i<n;i++){float v3=(in?in[i]:x)-s2[i],v1=a1[i]*s1[i]+a2[i]*v3,v2=s2[i]+a2[i]*s1[i]+a3[i]*v3;s1[i]=2*v1-s1[i];s2[i]=2*v2-s2[i];out[i]=v1*k[i];}}
+  void process(float*L,float*R,const float*kL,const float*kR,int n)override{if(dirty)design();static const float C[5][4]={{0,.07f,-.07f,.12f},{0,7,.05f,7.06f},{0,4,7,12.05f},{0,3,7,12.05f},{0,12,-12,.06f}};float inc[4];for(int v=0;v<4;v++)inc[v]=440*fexp2((nt+C[clampv(ch,0,4)][v]-69)/12)/SR;float t[M],u[M],e[M];for(int i=0;i<n;i++){float x=(L[i]+R[i])*.5f,cl=0,cr=0;if(ca==3){cl=kL?kL[i]:0;cr=kR?kR[i]:0;}else if(ca==2)cl=cr=r.bi()*.5f;else for(int v=0;v<4;v++){ph[v]+=inc[v];if(ph[v]>=1)ph[v]-=1;float p=(float)ph[v],d=inc[v];auto bl=[&](float z){return z<d?(z/d-1)*(z/d-1)*-1.f:z>1-d?((z-1)/d+1)*((z-1)/d+1):0.f;};float w=2*p-1-bl(p);if(ca==1){float z=p+.35f;if(z>=1)z-=1;w-=2*z-1-bl(z);}w*=.3f;cl+=v==1?w*.5f:w;cr+=v==2?w*.5f:w;}
+      bank(nb,0,x,s[0][0][0],s[0][0][1],g1,g2,g3,k1,t);bank(nb,t,0,s[0][1][0],s[0][1][1],g1,g2,g3,k1,t);for(int b=0;b<nb;b++){float a=fabs_(t[b]);env[b]+=(a-env[b])*(a>env[b]?at:re);}
+      float a=0,b=0;bank(nb,0,cl,s[1][0][0],s[1][0][1],h1,h2,h3,k2,u);bank(nb,u,0,s[1][1][0],s[1][1][1],h1,h2,h3,k2,u);bank(nb,0,cr,q[0][0],q[0][1],h1,h2,h3,k2,e);bank(nb,e,0,q[1][0],q[1][1],h1,h2,h3,k2,e);for(int j=0;j<nb;j++){a+=u[j]*env[j];b+=e[j]*env[j];}
+      sib.run(x);float S=sib.hp*sb.next(),mm=mx.next(),g=o.next();a=a*14+S;b=b*14+S;a=clampv(a,-8.f,8.f);b=clampv(b,-8.f,8.f);L[i]=(L[i]+(a-L[i])*mm)*g;R[i]=(R[i]+(b-R[i])*mm)*g;}}};
