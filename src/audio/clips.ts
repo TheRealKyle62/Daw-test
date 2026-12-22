@@ -14,7 +14,7 @@ export function renderClips(clips: readonly Clip[], pos: number, n: number, L: F
     const ch = channelsOf(c.mediaId); if (!ch) continue; const len = e - s, at = s - pos, rel = s - c.start; tA.fill(0, 0, len); if (ch > 1) tB.fill(0, 0, len);
     let done = 0; const lp = c.loopLen && c.loopLen > 0 && c.loopLen < c.length ? c.loopLen : 0;
     while (done < len) { const r = rel + done, o = lp ? r % lp : r, m = lp ? Math.min(len - done, lp - o) : len - done; read(c.mediaId, 0, c.offset + o, m, tA, done); if (ch > 1) read(c.mediaId, 1, c.offset + o, m, tB, done); done += m; }
-    const b = ch > 1 ? tB : tA, g = db(c.gain), fi = Math.max(c.fadeIn.len, 0), fo = Math.max(c.fadeOut.len, 0), line = c.gainLine && c.gainLine.length ? c.gainLine : null; const E = edgeFades ? Math.min(EDGE, c.length >> 1) : 0;
+    const b = ch > 1 ? tB : tA, g = db(c.gain), fi = Math.max(c.fadeIn.len, 0), fo = Math.max(c.fadeOut.len, 0), line = c.gainLine && c.gainLine.length ? c.gainLine : null; const E = edgeFades && !c.ext?.noEdge ? Math.min(EDGE, c.length >> 1) : 0;
     const plain = !line && rel >= Math.max(fi, E) && rel + len <= c.length - Math.max(fo, E);
     if (plain) for (let i = 0; i < len; i++) { L[at + i] += tA[i] * g; R[at + i] += b[i] * g; }
     else for (let i = 0; i < len; i++) { const x = rel + i; let k = g; if (fi && x < fi) k *= fadeGain(c.fadeIn.shape, x / fi); else if (x < E && !fi) k *= (x + 1) / E; const y = c.length - 1 - x; if (fo && y < fo) k *= fadeGain(c.fadeOut.shape, y / fo); else if (y < E && !fo) k *= (y + 1) / E; if (line) k *= db(gainLineAt(line, x)); L[at + i] += tA[i] * k; R[at + i] += b[i] * k; }

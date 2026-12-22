@@ -33,7 +33,10 @@ const streamL = new Set<(d: FromStream) => void>(); export const onStream = (f: 
 export const audioContext = () => ctx; export const workletNode = () => node;
 /** what each audio track streams */
 export function streamTracks(s: Session): { id: string; clips: Clip[] }[] { return s.tracks.filter(t => isAudible(t) && (t.type === 'audio' || (t.type === 'instrument' && t.frozen))).map(t => ({ id: t.id, clips: t.frozen ? frozenClips(t, s) : clipsOf(t) })); }
-const fz = new WeakMap<object, Clip[]>(); const frozenClips = (t: Track, s: Session): Clip[] => { let c = fz.get(t.frozen!); if (!c) fz.set(t.frozen!, (c = [{ id: 'frozen', kind: 'audio', name: 'Frozen', mediaId: t.frozen!.mediaId, start: t.frozen!.start, offset: 0, length: s.media[t.frozen!.mediaId]?.length ?? 0, gain: 0, fadeIn: { len: 0, shape: 'power' }, fadeOut: { len: 0, shape: 'power' } }])); return c; };
+const fz = new WeakMap<object, Clip[]>(); const frozenClips = (t: Track, s: Session): Clip[] => { let c = fz.get(t.frozen!); if (!c) fz.set(t.frozen!, (c = [{ id: 'frozen', kind: 'audio', name: 'Frozen', mediaId: t.frozen!.mediaId, start: t.frozen!.start, offset: 0, length: s.media[t.frozen!.mediaId]?.length ?? 0, gain: 0, fadeIn: { len: 0, shape: 'power' }, fadeOut: { len: 0, shape: 'power' }, ext: { noEdge: true } }])); return c; };
+/** Safe mode: everything plays with all inserts removed. The session itself isn't changed. */
+const safe = (s: Session): Session => (getUI().safeMode ? { ...s, tracks: s.tracks.map(t => ({ ...t, inserts: t.inserts.map(() => null) })) } : s);
+export const resync = () => sync(true);
 export const mediaTable = (s: Session) => Object.fromEntries(Object.values(s.media).filter(m => m.kind === 'audio').map(m => [m.id, { file: m.file, channels: m.channels, length: m.length }]));
 let lastTracks = '', lastClips: unknown[] = [], lastSess: Session | null = null, lastMon: unknown = null, pend = false;
 function sync(force = false) { if (!node) return; const s = getSession(), mon = getUI().monitor; if (!force && !heldDirty && s === lastSess && mon === lastMon) return; heldDirty = false; const st = streamFilter ? streamTracks(s).map(t => ({ id: t.id, clips: streamFilter!(t.id, t.clips) })) : streamTracks(s), clips: unknown[] = [s.media, ...st.flatMap(t => [t.id, t.clips])];
