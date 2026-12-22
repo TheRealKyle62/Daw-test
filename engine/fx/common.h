@@ -3,7 +3,6 @@
 #include "../fx.h"
 template<class T> struct Buf{T*p=0;int n=0;Buf(){} Buf(const Buf&)=delete; ~Buf(){xfree(p);} void init(int k){if(p&&k==n){clear();return;}xfree(p);p=arr<T>(k);n=k;} void clear(){if(p)memset(p,0,n*sizeof(T));} T&operator[](int i){return p[i];} T operator[](int i)const{return p[i];}};
 // Control-rate smoother, stepped every CTL samples by a sample counter so results never depend on block size
-extern "C" __attribute__((weak)) void __cxa_pure_virtual(){__builtin_trap();}
 enum{CTL=16};
 struct Ctl{float y=0,t=0;bool first=true,mv=true;void set(float v){if(v!=t||first){t=v;mv=true;}if(first){y=v;first=false;}} bool step(float k){if(!mv)return false;y+=(t-y)*k;if(fabs_(t-y)<=1e-5f*(1+fabs_(t))){y=t;mv=false;}return true;}};
 INL float ctlK(float ms){return 1-(float)dexp(-CTL/(0.001*ms*SR));}
