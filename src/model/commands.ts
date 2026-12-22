@@ -4,7 +4,9 @@ const map = new Map<string, Command>(); const ls = new Set<() => void>(); let ve
 export function registerCommand(...c: Command[]) { for (const x of c) map.set(x.id, x); ver++; ls.forEach(f => f()); }
 export const commands = () => [...map.values()]; export const getCommand = (id: string) => map.get(id); export const commandsVersion = () => ver;
 export const onCommands = (f: () => void) => (ls.add(f), () => void ls.delete(f));
-export async function runCommand(id: string, arg?: any) { const c = map.get(id); if (!c) throw new Error(`Unknown command ${id}`); if (c.when && !c.when()) return; try { await c.run(arg); } catch (e) { console.error(id, e); const { toast } = await import('./store'); toast(`${c.title} failed: ${(e as Error).message}`, 'error'); } }
+/** Called for each command that runs, for macro recording */
+export const runListeners = new Set<(id: string, arg?: unknown) => void>();
+export async function runCommand(id: string, arg?: any) { const c = map.get(id); if (!c) throw new Error(`Unknown command ${id}`); if (c.when && !c.when()) return; runListeners.forEach(f => f(id, arg)); try { await c.run(arg); } catch (e) { console.error(id, e); const { toast } = await import('./store'); toast(`${c.title} failed: ${(e as Error).message}`, 'error'); } }
 let custom: Record<string, string[]> = {}; try { custom = JSON.parse(localStorage.getItem('daw.keys') || '{}'); } catch { /* storage unavailable */ }
 export const keysFor = (c: Command) => custom[c.id] ?? c.keys ?? [];
 export function setKeys(id: string, keys: string[] | null) { if (keys) custom[id] = keys; else delete custom[id]; try { localStorage.setItem('daw.keys', JSON.stringify(custom)); } catch { /* storage unavailable */ } ver++; ls.forEach(f => f()); }
