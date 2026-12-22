@@ -1,0 +1,22 @@
+// Shared-memory layouts and messages between the main thread, worklet and streaming worker.
+import type { GraphSpec } from './graph';
+export const RING = 1 << 17, RMASK = RING - 1, MAX_STREAMS = 256, REC_RING = 1 << 18, REC_CH = 8, MAXS = 320;
+/** Int32 indices in the control buffer */
+export const C = { playing: 0, gen: 1, readK: 2, underruns: 3, recK: 4, recWritten: 5, load: 6, recording: 7, blockSeq: 8, writeK: 16 } as const;
+export const CTRL_BYTES = (16 + MAX_STREAMS) * 4;
+/** Float64: 0 playhead sample, 1 context time of that sample, 2 engine latency. Float32 meters follow at byte 64: 320 strips x [peakL, peakR, rmsL, rmsR] */
+export const STATE_BYTES = 64 + MAXS * 16;
+export interface LoopSpec { start: number; ls: number; le: number }
+export type ToWorklet =
+  | { t: 'init'; mod: WebAssembly.Module; ctrl: SharedArrayBuffer; state: SharedArrayBuffer; rec: SharedArrayBuffer }
+  | { t: 'graph'; g: GraphSpec } | { t: 'rings'; rings: Record<string, { sab: SharedArrayBuffer; idx: number }> }
+  | { t: 'param'; id: string; target: number; v: number } | { t: 'play'; gen: number; loop: LoopSpec; rec: boolean; punch?: [number, number]; countIn: number } | { t: 'stop' }
+  | { t: 'click'; on: boolean; beats: Float64Array; gain: number } | { t: 'note'; id: string; type: number; a: number; b: number }
+  | { t: 'fxdata'; id: string; slot: number; pcm: Float32Array; ch: number } | { t: 'watch'; ids: string[] } | { t: 'reset' };
+export type FromWorklet = { t: 'ready' } | { t: 'viz'; gr: Record<string, number>; viz: Record<string, Float32Array>; inputs: number[]; bad?: string } | { t: 'error'; msg: string } | { t: 'latency'; samples: number };
+export interface StreamTrack { id: string; clips: import('../model/types').Clip[] }
+export type ToStream =
+  | { t: 'init'; ctrl: SharedArrayBuffer; rec: SharedArrayBuffer } | { t: 'tracks'; tracks: StreamTrack[]; media: Record<string, { file: string; channels: number; length: number }> }
+  | { t: 'prepare'; gen: number; loop: LoopSpec } | { t: 'halt' }
+  | { t: 'recStart'; files: { file: string; chans: number[] }[] } | { t: 'recStop' } | { t: 'closeFile'; file: string };
+export type FromStream = { t: 'rings'; rings: Record<string, { sab: SharedArrayBuffer; idx: number }> } | { t: 'prepared'; gen: number } | { t: 'recDone'; samples: number } | { t: 'closed'; file: string } | { t: 'error'; msg: string };
