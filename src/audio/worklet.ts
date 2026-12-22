@@ -13,7 +13,7 @@ class Daw extends AudioWorkletProcessor {
   send(m: FromWorklet) { this.port.postMessage(m); }
   on(m: ToWorklet) { switch (m.t) {
     case 'init': this.ctrl = new Int32Array(m.ctrl); this.f64 = new Float64Array(m.state, 0, 8); this.mtr = new Float32Array(m.state, 64); this.rec = new Float32Array(m.rec); this.host = new EngineHost(m.mod, sampleRate); this.host.onBridge = this.bridge; this.host.onBridgeParam = (slot, i, v) => this.bparams.push([slot, i, v]); this.host.onScriptError = (id, msg) => this.send({ t: 'script', id, msg }); this.send({ t: 'ready' }); break;
-    case 'graph': this.host!.setGraph(m.g); this.f64[2] = this.host!.latency; this.send({ t: 'latency', samples: this.host!.latency, buses: this.host!.busArrival.slice() }); break;
+    case 'graph': this.host!.setGraph(m.g); this.f64[2] = this.host!.latency; this.send({ t: 'latency', samples: this.host!.latency, buses: this.host!.busArrival.slice(), strips: this.host!.stripDelays }); break;
     case 'rings': this.rings = {}; for (const id in m.rings) { const s = m.rings[id].sab; this.rings[id] = { l: new Float32Array(s, 0, RMASK + 1), r: new Float32Array(s, (RMASK + 1) * 4), idx: m.rings[id].idx }; } break;
     case 'param': this.host!.setParam(m.id, m.target, m.v); break;
     case 'play': this.host!.reset(); this.k = 0; this.loop = m.loop; this.recOn = m.rec; this.recK = 0; this.punch = m.punch ?? null; this.recSrc = m.recSrc ?? null; this.pre = m.countIn; this.playing = true; this.seekClick(m.loop.start - m.countIn); this.ctrl[C.gen] = m.gen; Atomics.store(this.ctrl, C.readK, 0); Atomics.store(this.ctrl, C.recK, 0); Atomics.store(this.ctrl, C.recording, m.rec ? 1 : 0); Atomics.store(this.ctrl, C.playing, 1); break;

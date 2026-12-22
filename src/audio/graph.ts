@@ -31,12 +31,13 @@ export function midiEvents(s: Session, t: Track, tracks: Track[]): Float64Array 
   ev.sort((a, b) => a[0] - b[0] || a[1] - b[1]); return Float64Array.from(ev.flat());
 }
 function hash(x: string) { let h = 2166136261; for (let i = 0; i < x.length; i++) h = Math.imul(h ^ x.charCodeAt(i), 16777619); return (h >>> 0) / 4294967296; }
-export function compileGraph(s: Session, monitor: Record<string, boolean> = {}): GraphSpec {
+/** `held`: "TRACKID/key" lanes a hand is currently on, so the lane doesn't fight the fader */
+export function compileGraph(s: Session, monitor: Record<string, boolean> = {}, held?: ReadonlySet<string>): GraphSpec {
   const buses = [MAIN_BUS, ...s.buses.map(b => b.id).filter(b => b !== MAIN_BUS)]; const bi = (id: string | null | undefined) => (id ? buses.indexOf(id) : -1); const sm = soloMuted(s); const tr = s.tracks.filter(isAudible).filter(t => t.type !== 'midi'); let stream = 0;
   const strips: GStrip[] = tr.map(t => {
     const src = t.type === 'vca' ? SRC.vca : t.type === 'master' ? SRC.master : t.type === 'audio' || (t.frozen && t.type === 'instrument') ? SRC.stream : t.type === 'instrument' ? SRC.none : t.input ? SRC.bus : SRC.none;
-    const params: Record<number, number> = { [T.vol]: t.volume, [T.pan]: t.pan, [T.panR]: t.panR, [T.mute]: +t.mute, [T.smute]: +sm.has(t.id), [T.width]: t.width, [T.trim]: t.trim };
-    const lanes: GStrip['lanes'] = []; if (t.autoMode !== 'off') for (const k in t.auto) { const l = t.auto[k]; if (l.suspended || !l.points.length) continue; const target = laneTarget(t, k); if (target < 0) continue; const d = new Float64Array(l.points.length * 3); l.points.forEach((p, i) => { d[i * 3] = p.t; d[i * 3 + 1] = p.v; d[i * 3 + 2] = CURVE[p.c ?? 'linear']; }); lanes.push({ target, data: d }); }
+    const params: Record<number, number> = { [T.vol]: t.volume, [T.pan]: t.pan, [T.panR]: t.panR, [T.mute]: +t.mute, [T.smute]: +sm.has(t.id), [T.width]: t.width, [T.trim]: t.frozen ? 0 : t.trim };
+    const lanes: GStrip['lanes'] = []; if (t.autoMode !== 'off') for (const k in t.auto) { const l = t.auto[k]; if (l.suspended || !l.points.length || held?.has(`${t.id}/${k}`) || (t.frozen && (k === 'trim' || k.startsWith('fx.')))) continue; const target = laneTarget(t, k); if (target < 0) continue; const d = new Float64Array(l.points.length * 3); l.points.forEach((p, i) => { d[i * 3] = p.t; d[i * 3 + 1] = p.v; d[i * 3 + 2] = CURVE[p.c ?? 'linear']; }); lanes.push({ target, data: d }); }
     const fx = t.inserts.map((x): GFx | null => { if (!x || t.frozen) return null; const d = fxDef(x.fx); return d ? { id: x.id, type: d.type, params: d.params.map((p, i) => x.params[i] ?? p.def), bypass: x.bypass, sc: bi(x.sidechain), ext: x.ext } : null; });
     return { id: t.id, src, idx: src === SRC.stream ? stream++ : src === SRC.bus || src === SRC.master ? bi(t.input) : 0, out: bi(t.output), vca: t.vca && tr.some(x => x.id === t.vca) ? t.vca : null, mono: t.channels === 1 && src !== SRC.master, params, fx, sends: t.sends.map(d => (d && bi(d.bus) >= 0 ? { bus: bi(d.bus), pre: d.pre, level: d.level, pan: d.pan, mute: d.mute } : null)), lanes, events: t.type === 'instrument' && !t.frozen ? midiEvents(s, t, s.tracks) : undefined, monitor: monitor[t.id] ? t.recInput ?? [0] : undefined };
   });

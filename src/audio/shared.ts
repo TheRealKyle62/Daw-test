@@ -17,7 +17,7 @@ export type ToWorklet =
   | { t: 'param'; id: string; target: number; v: number } | { t: 'play'; gen: number; loop: LoopSpec; rec: boolean; punch?: [number, number]; countIn: number; recSrc?: RecSrc[] } | { t: 'stop' }
   | { t: 'click'; on: boolean; beats: Float64Array; gain: number } | { t: 'note'; id: string; type: number; a: number; b: number }
   | { t: 'fxdata'; id: string; slot: number; pcm: Float32Array; ch: number } | { t: 'watch'; ids: string[] } | { t: 'reset' };
-export type FromWorklet = { t: 'ready' } | { t: 'viz'; gr: Record<string, number>; viz: Record<string, Float32Array>; inputs: number[]; bad?: string } | { t: 'error'; msg: string } | { t: 'latency'; samples: number; buses: number[] } | { t: 'script'; id: string; msg: string } | { t: 'bparam'; p: number[][] };
+export type FromWorklet = { t: 'ready' } | { t: 'viz'; gr: Record<string, number>; viz: Record<string, Float32Array>; inputs: number[]; bad?: string } | { t: 'error'; msg: string } | { t: 'latency'; samples: number; buses: number[]; strips: Record<string, [own: number, added: number, slot: number]> } | { t: 'script'; id: string; msg: string } | { t: 'bparam'; p: number[][] };
 export interface StreamTrack { id: string; clips: import('../model/types').Clip[] }
 export type ToStream =
   | { t: 'init'; ctrl: SharedArrayBuffer; rec: SharedArrayBuffer } | { t: 'tracks'; tracks: StreamTrack[]; media: Record<string, { file: string; channels: number; length: number }> }
