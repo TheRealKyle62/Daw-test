@@ -1,0 +1,10 @@
+// Text and graphics over the picture. Other features (ADR streamers) add their own with registerVideoOverlay.
+import { frameToTC, sampleToFrame } from '../../model/time';
+import type { FrameRate } from '../../model/types';
+export type Overlay = (g: CanvasRenderingContext2D, w: number, h: number, positionSamples: number) => void;
+const list = new Set<Overlay>(); /** Drawn on every video window after the picture. Coordinates are picture pixels on screen, w by h. Returns a function that removes it. */
+export const registerVideoOverlay = (fn: Overlay) => (list.add(fn), () => void list.delete(fn)); export const videoOverlays = () => list;
+export interface TcOverlay { tc: boolean; feet: boolean; frame: boolean; pos: 'top' | 'bottom' | 'tl' | 'tr' | 'bl' | 'br'; size: number; opacity: number }
+export const defaultOverlay: TcOverlay = { tc: false, feet: false, frame: false, pos: 'bottom', size: 7, opacity: 75 };
+export function overlayText(o: TcOverlay, rate: FrameRate, sr: number, startFrame: number, pos: number, srcFrame: number | null) { const f = sampleToFrame(rate, sr, pos), p: string[] = []; if (o.tc) p.push(frameToTC(rate, startFrame + f)); if (o.feet) p.push(`${Math.floor(f / 16)}+${String(((f % 16) + 16) % 16).padStart(2, '0')}`); if (o.frame) p.push(srcFrame == null ? 'no picture' : `frame ${srcFrame}`); return p.join('   '); }
+export function drawText(g: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, w: number, h: number, o: TcOverlay, text: string) { if (!text) return; const z = Math.max(9, (h * o.size) / 100), pad = z * 0.35; g.save(); g.font = `600 ${z}px ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace`; g.textBaseline = 'middle'; g.textAlign = 'left'; const tw = g.measureText(text).width + pad * 2, th = z * 1.4, m = h * 0.03; const x = o.pos === 'tl' || o.pos === 'bl' ? m : o.pos === 'tr' || o.pos === 'br' ? w - tw - m : (w - tw) / 2, y = o.pos === 'top' || o.pos === 'tl' || o.pos === 'tr' ? m : h - th - m; g.globalAlpha = o.opacity / 100; g.fillStyle = '#000'; g.fillRect(x, y, tw, th); g.globalAlpha = 1; g.fillStyle = '#fff'; g.fillText(text, x + pad, y + th / 2 + z * 0.04); g.restore(); }
