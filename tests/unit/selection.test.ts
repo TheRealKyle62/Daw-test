@@ -1,0 +1,25 @@
+import { describe, expect, it } from 'vitest';
+import { makeClip, makeSession, makeTrack } from '../../src/model/factory';
+import { normaliseSelection, type Selection } from '../../src/model/selection';
+import { edit, editSilent, getSession, getUI, loadSession, redo, setUI, undo } from '../../src/model/store';
+import { bbtToTick, formatTime, tickToSample } from '../../src/model/time';
+import { clipsOf, type Session } from '../../src/model/types';
+const end = (c: { start: number; length: number }) => c.start + c.length;
+/** everything that must hold after any change */
+function check(s: Session, u: any) { const live = new Map(s.tracks.flatMap(t => clipsOf(t).map(c => [c.id, { c, t: t.id }] as const))), ids = new Set(s.tracks.map(t => t.id)), cs = u.selClips.map((i: string) => live.get(i)); expect(u.selStart).toBeGreaterThanOrEqual(0); expect(u.selEnd).toBeGreaterThanOrEqual(u.selStart); expect(u.selTracks.every((i: string) => ids.has(i))).toBe(true); expect(new Set(u.selTracks).size).toBe(u.selTracks.length); expect(cs.every(Boolean)).toBe(true); expect(new Set(u.selClips).size).toBe(cs.length); for (const x of cs) { expect(u.selTracks).toContain(x.t); expect(x.c.start).toBeGreaterThanOrEqual(u.selStart); expect(end(x.c)).toBeLessThanOrEqual(u.selEnd); }
+  if (u.objSel) { expect(cs.length).toBeGreaterThan(0); expect(u.selStart).toBe(Math.min(...cs.map((x: any) => x.c.start))); expect(u.selEnd).toBe(Math.max(...cs.map((x: any) => end(x.c)))); expect([...u.selTracks].sort()).toEqual([...new Set(cs.map((x: any) => x.t))].sort()); } if (cs.length) expect(u.selEnd).toBeGreaterThan(u.selStart); expect(normaliseSelection(s, u)).toBeNull(); }
+const fresh = () => { const t = [0, 1, 2].map(i => { const t = makeTrack('audio', `T${i}`); t.playlists[0].clips = [0, 1, 2].map(k => makeClip({ start: k * 1000 + i * 100, length: 500 })); return t; }); loadSession(makeSession({ tracks: t })); return t; };
+describe('selection', () => {
+  it('holds together through any run of edits, undo, redo and selection changes', () => {
+    let seed = 7; const R = (n: number) => ((seed = (seed * 16807) % 2147483647) % n); for (let run = 0; run < 40; run++) { fresh(); for (let i = 0; i < 60; i++) { const s = getSession(), all = s.tracks.flatMap(t => clipsOf(t)), any = () => (all.length ? all[R(all.length)].id : 'gone'), tr = () => s.tracks[R(s.tracks.length)]?.id ?? 'gone';
+      [() => setUI({ selStart: R(4000), selEnd: R(4000) }), () => setUI({ selClips: [any(), any()] }), () => setUI({ selClips: [any(), 'gone'], objSel: true }), () => setUI({ selTracks: [tr(), tr(), 'gone'] }), () => setUI({ selStart: 0, selEnd: 0 }), () => setUI({ objSel: true }), () => setUI({ selClips: [], objSel: false }), () => setUI({ selStart: 1.5, selEnd: NaN, selTracks: [tr()] }), () => undo(), () => redo(),
+        () => edit('move', d => { for (const t of d.tracks) for (const c of clipsOf(t)) if (R(3) === 0) c.start += R(700); }), () => edit('del', d => { for (const t of d.tracks) if (R(3) === 0) t.playlists[0].clips.splice(R(3), 1); }), () => edit('track', d => { if (d.tracks.length > 1 && R(4) === 0) d.tracks.splice(R(d.tracks.length), 1); }), () => edit('add', d => { d.tracks[0].playlists[0].clips.push(makeClip({ start: R(5000), length: 1 + R(400) })); }), () => editSilent(d => { d.tracks[0].height = 40 + R(90); }), () => edit('list', d => { const t = d.tracks[0]; t.playlists.push({ id: `p${i}`, name: 'x', clips: [] }); t.active = R(t.playlists.length); })][R(16)](); check(getSession(), getUI()); } } });
+  it('naming clips selects them; moving the insertion or the tracks lets them go', () => {
+    const [a, b] = fresh(), c = clipsOf(a)[1]; setUI({ selClips: [c.id] }); expect(getUI()).toMatchObject({ objSel: true, selStart: 1000, selEnd: 1500, selTracks: [a.id] }); setUI({ selStart: 200, selEnd: 200 }); expect(getUI()).toMatchObject({ objSel: false, selClips: [] }); setUI({ selClips: [c.id] }); setUI({ selTracks: [b.id] }); expect(getUI()).toMatchObject({ objSel: false, selClips: [], selTracks: [b.id] });
+  });
+  it('undo takes back a selected clip that no longer exists, and follows one that moved', () => {
+    const [a] = fresh(); edit('add', s => { s.tracks[0].playlists[0].clips.push(makeClip({ id: 'n', start: 5000, length: 100 })); }); setUI({ selClips: ['n'] }); edit('move', s => { clipsOf(s.tracks[0]).find(c => c.id === 'n')!.start = 7000; }); expect(getUI()).toMatchObject({ objSel: true, selStart: 7000, selEnd: 7100 }); undo(); expect(getUI().selStart).toBe(5000); undo(); expect(getUI()).toMatchObject({ objSel: false, selClips: [], selTracks: [a.id] });
+  });
+  it('leaves a good selection untouched', () => { const [a] = fresh(), u: Selection = { selStart: 0, selEnd: 1500, selTracks: [a.id], selClips: clipsOf(a).slice(0, 2).map(c => c.id), objSel: false }; expect(normaliseSelection(getSession(), u)).toBeNull(); });
+});
+it('every bar line reads as that bar, at any tempo', () => { for (const bpm of [112, 97.3, 133.33, 61.7]) { const s = makeSession({ tempo: [{ tick: 0, bpm }] }); for (let b = 0; b < 200; b++) expect(formatTime(s, tickToSample(s, bbtToTick(s, b)), 'bars')).toBe(`${b + 1}|1|000`); } });

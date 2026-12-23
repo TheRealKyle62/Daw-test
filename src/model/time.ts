@@ -40,7 +40,7 @@ export function tcToFrame(r: FrameRate, tc: string): number | null {
 export type TimeFormat = 'bars' | 'minsec' | 'tc' | 'samples' | 'feet';
 export function formatTime(s: Session, smp: number, f: TimeFormat): string {
   if (f === 'samples') return Math.round(smp).toLocaleString('en-GB');
-  if (f === 'bars') { const b = tickToBBT(s, sampleToTick(s, smp) + 0.01); return `${b.bar + 1}|${b.beat + 1}|${pad(b.tick, 3)}`; }
+  if (f === 'bars') { const b = tickToBBT(s, sampleToTick(s, smp + 0.5) + 1e-6); /* a tick rounded down to a whole sample still reads as that tick */ return `${b.bar + 1}|${b.beat + 1}|${pad(b.tick, 3)}`; }
   if (f === 'tc') return frameToTC(s.frameRate, s.startFrame + sampleToFrame(s.frameRate, s.sampleRate, smp));
   if (f === 'feet') { const n = sampleToFrame(s.frameRate, s.sampleRate, smp); return `${Math.floor(n / 16)}+${pad(n % 16)}`; }
   const ms = Math.round((Math.abs(smp) / s.sampleRate) * 1000); return `${smp < 0 ? '-' : ''}${Math.floor(ms / 60000)}:${pad((ms / 1000) % 60)}.${pad(ms % 1000, 3)}`;

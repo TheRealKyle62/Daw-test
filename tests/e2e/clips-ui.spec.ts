@@ -1,0 +1,48 @@
+import { expect, test, type Page } from '@playwright/test';
+declare const daw: any, dawTimeline: any; const SR = 48000;
+// Setup goes through window.daw; every action under test is a real click, drag or key.
+async function start(page: Page) { const errs: string[] = []; page.on('pageerror', e => errs.push(e.message)); await page.goto('/'); await page.getByRole('button', { name: 'Create session' }).click(); await expect(page.getByTestId('timeline')).toBeVisible(); await page.evaluate(async () => { const n = 48000 * 8, x = new Float32Array(n).map((_, i) => 0.3 * Math.sin(i * 0.05)), m = await daw.addMedia('tone', [x]); daw.edit('setup', (s: any) => { const mk = (n: string) => daw.makeTrack('audio', n, { channels: 1, pan: 0, height: 84 }), cl = (a: number, l: number, n: string) => daw.makeClip({ id: n, mediaId: m.id, name: n, start: a * 48000, offset: 48000, length: l * 48000 }); const A = mk('A'), B = mk('B'), K = daw.makeTrack('instrument', 'Keys', { height: 84 }); A.playlists[0].clips.push(cl(1, 2, 'a1'), cl(5, 2, 'a2')); B.playlists[0].clips.push(cl(1, 2, 'b1')); K.inserts[0] = { id: 'k', fx: 'synth', params: daw.fx.defaults('synth'), bypass: false }; K.playlists[0].clips.push(daw.makeClip({ id: 'k1', kind: 'midi', name: 'k1', start: 48000, length: 96000, notes: [{ id: 'n1', t: 0, d: 480, p: 60, v: 100 }], cc: [] })); s.tracks.unshift(A, B, K); }); }); return errs; }
+/** page position of a time (s) on a track, `f` of the way down it */
+const at = async (page: Page, track: string, sec: number, f = 0.7) => { const c = (await page.getByTestId('timeline').boundingBox())!, id = await page.evaluate(n => daw.getSession().tracks.find((t: any) => t.name === n).id, track), h = (await page.locator(`[data-track="${id}"]`).boundingBox())!; return { x: c.x + (await page.evaluate(s => dawTimeline.xOf(s * 48000), sec)), y: h.y + h.height * f }; };
+const click = async (page: Page, t: string, s: number, f?: number) => { const p = await at(page, t, s, f); await page.waitForTimeout(450); /* never a double-click by accident */ await page.mouse.click(p.x, p.y); };
+const dragTo = async (page: Page, a: { x: number; y: number }, b: { x: number; y: number }) => { await page.waitForTimeout(450); await page.mouse.move(a.x, a.y); await page.mouse.down(); await page.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2, { steps: 3 }); await page.mouse.move(b.x, b.y, { steps: 3 }); await page.waitForTimeout(60); await page.mouse.up(); };
+const ui = (page: Page) => page.evaluate(() => { const u = daw.getUI(); return { clips: u.selClips as string[], a: u.selStart / 48000, b: u.selEnd / 48000, obj: !!u.objSel, tracks: u.selTracks.length, head: daw.engine.playhead() / 48000 }; });
+const clips = (page: Page, t: string) => page.evaluate(n => daw.getSession().tracks.find((t: any) => t.name === n).playlists[0].clips.map((c: any) => [Math.round(c.start / 480) / 100, Math.round(c.length / 480) / 100]), t);
+const undos = (page: Page) => page.evaluate(() => daw.history().past.length as number);
+
+test('a click selects the clip with Smart, Selector and Grabber, and Edit commands follow', async ({ page }) => {
+  const errs = await start(page); await click(page, 'A', 2, 0.75); expect(await ui(page)).toMatchObject({ clips: ['a1'], a: 1, b: 3, obj: true });
+  await click(page, 'A', 6, 0.35); let u = await ui(page); expect(u).toMatchObject({ clips: ['a2'], obj: true }); expect(u.head).toBeCloseTo(6, 1); await click(page, 'A', 4); expect(await ui(page)).toMatchObject({ clips: [], obj: false });
+  await page.getByRole('button', { name: 'Selector tool' }).click(); await click(page, 'B', 2, 0.5); u = await ui(page); expect(u).toMatchObject({ clips: ['b1'], obj: true }); expect(u.head).toBeCloseTo(2, 1);
+  // the insertion inside the clip is where B separates
+  await page.keyboard.press('b'); expect((await clips(page, 'B')).length).toBe(2); expect((await clips(page, 'B'))[1][0]).toBeCloseTo(2, 1); await page.keyboard.press('Control+z');
+  await page.getByRole('button', { name: 'Grabber tool' }).click(); await click(page, 'A', 1.5, 0.3); expect(await ui(page)).toMatchObject({ clips: ['a1'], obj: true }); await page.keyboard.press('Delete'); expect(await clips(page, 'A')).toEqual([[5, 2]]); await page.keyboard.press('Control+z'); expect(await clips(page, 'A')).toEqual([[1, 2], [5, 2]]); expect(errs).toEqual([]);
+});
+
+test('duplicate, copy and paste work after every way of selecting', async ({ page }) => {
+  const errs = await start(page); await click(page, 'A', 2); await page.keyboard.press('Control+d'); expect(await clips(page, 'A')).toEqual([[1, 2], [3, 2], [5, 2]]); expect(await ui(page)).toMatchObject({ a: 3, b: 5, obj: true }); await page.keyboard.press('Control+z'); expect(await clips(page, 'A')).toEqual([[1, 2], [5, 2]]);
+  // the duplicate is gone: Duplicate again must not throw or act on it
+  await page.keyboard.press('Control+d'); await page.keyboard.press('Control+z'); await click(page, 'A', 2); await page.keyboard.press('Control+c'); await click(page, 'B', 4.02); await page.keyboard.press('Control+v'); let b = await clips(page, 'B'); expect(b.length).toBe(2); expect(b[1][0]).toBeCloseTo(4, 1); expect(b[1][1]).toBe(2);
+  // return to start lets go of the clip, so Duplicate has nothing to do
+  await page.keyboard.press('Enter'); expect(await ui(page)).toMatchObject({ clips: [], obj: false, a: 0, b: 0 }); const n = await undos(page); await page.keyboard.press('Control+d'); expect(await undos(page)).toBe(n);
+  // a dragged range over part of a clip
+  await page.getByRole('button', { name: 'Selector tool' }).click(); await dragTo(page, await at(page, 'A', 1.5), await at(page, 'A', 2.5)); await page.keyboard.press('Control+c'); await page.keyboard.press('Control+d'); expect((await clips(page, 'A')).length).toBeGreaterThan(2);
+  // more tracks than there is room for says so
+  await page.evaluate(() => { const s = daw.getSession(); daw.edit('move', (d: any) => { d.tracks = [d.tracks[2], d.tracks[3], d.tracks[0], d.tracks[1]]; }); void s; }); await page.getByRole('button', { name: 'Smart', exact: true }).click(); await click(page, 'A', 6.5); await page.keyboard.down('Shift'); const p = await at(page, 'B', 1.5, 0.75); await page.waitForTimeout(450); await page.mouse.click(p.x, p.y); await page.keyboard.up('Shift'); expect((await ui(page)).tracks).toBe(2); await page.keyboard.press('Control+c'); await click(page, 'B', 9); await page.keyboard.press('Control+v'); await expect(page.getByText(/Pasted 1 of 2 tracks/)).toBeVisible(); expect(errs).toEqual([]);
+});
+
+for (const f of [0.35, 0.75]) test(`double-click ${f < 0.5 ? 'high' : 'low'} on a MIDI clip opens the piano roll`, async ({ page }) => { await start(page); const p = await at(page, 'Keys', 2, f); await page.mouse.dblclick(p.x, p.y); await expect(page.getByTestId('piano-grid')).toBeVisible(); await expect(page.getByRole('dialog')).toHaveCount(0); expect((await ui(page)).clips).toEqual(['k1']); });
+
+test('drags that change nothing leave no undo step, and covering a clip is announced', async ({ page }) => {
+  const errs = await start(page), n = await undos(page), a = await at(page, 'A', 2, 0.75); await page.mouse.move(a.x, a.y); await page.mouse.down(); await page.mouse.move(a.x + 30, a.y, { steps: 4 }); await page.mouse.move(a.x, a.y, { steps: 4 }); await page.waitForTimeout(60); await page.mouse.up(); expect(await undos(page)).toBe(n);
+  await page.getByRole('button', { name: 'Shuffle', exact: true }).click(); await dragTo(page, a, { x: a.x + 12, y: a.y }); expect(await clips(page, 'A')).toEqual([[1, 2], [5, 2]]); expect(await undos(page)).toBe(n); await page.getByRole('button', { name: 'Slip', exact: true }).click();
+  await dragTo(page, a, await at(page, 'A', 5, 0.75)); await expect(page.getByText(/1 clip was trimmed to make room/)).toBeVisible(); await page.keyboard.press('Control+z'); expect(await clips(page, 'A')).toEqual([[1, 2], [5, 2]]); expect((await ui(page)).a).toBe(1); expect(errs).toEqual([]);
+});
+
+test('shuffle takes a group and its automation along', async ({ page }) => {
+  await start(page); await page.evaluate(() => daw.edit('group', (s: any) => { const [A, B] = s.tracks; for (const c of [A.playlists[0].clips[0], B.playlists[0].clips[0]]) c.groupId = 'g'; B.playlists[0].clips.push({ ...B.playlists[0].clips[0], id: 'b2', groupId: undefined, start: 5 * 48000 }); A.auto.vol = { points: [{ t: 48000, v: -6 }, { t: 143999, v: -6 }, { t: 144000, v: 0 }] }; })); await page.getByRole('button', { name: 'Shuffle', exact: true }).click(); await dragTo(page, await at(page, 'A', 2, 0.75), await at(page, 'A', 7.2, 0.75)); expect(await clips(page, 'A')).toEqual(await clips(page, 'B')); const [f, g] = await clips(page, 'A'); expect(f[0] + f[1]).toBe(g[0]); expect(await page.evaluate(() => { const t = daw.getSession().tracks[0], c = t.playlists[0].clips.find((c: any) => c.id === 'a1'), p = t.auto.vol.points; return p.some((q: any) => q.t >= c.start && q.t < c.start + c.length && q.v === -6); })).toBe(true);
+});
+
+test('a crossfade after separating lands on the cut', async ({ page }) => {
+  await start(page); await page.getByRole('button', { name: 'Selector tool' }).click(); await click(page, 'A', 2); await page.keyboard.press('b'); await page.keyboard.press('Control+f'); await page.getByRole('button', { name: 'Create fades' }).click(); const r = await page.evaluate(() => { const [a, b] = daw.getSession().tracks[0].playlists[0].clips; return { x: (a.start + a.length + b.start) / 2 / 48000, out: a.fadeOut.len, inn: b.fadeIn.len, first: a.fadeIn.len }; }); expect(r.x).toBeCloseTo(2, 1); expect(r.out).toBeGreaterThan(400); expect(r.inn).toBe(r.out); expect(r.first).toBe(0);
+});

@@ -30,6 +30,6 @@ registerCommand(
   { id: 'midi.import', title: 'Import MIDI file', menu: 'File', run: pickFile }, { id: 'midi.export', title: 'Export MIDI file', menu: 'File', run: () => deliver(new Blob([exportMidi() as any], { type: 'audio/midi' }), `${getSession().name.replace(/[^\p{L}\p{N} ._-]/gu, '')}.mid`) },
 );
 clipMenu.push('midi.piano', 'midi.quantise');
-// Double-clicking a MIDI clip in the timeline opens it here: the timeline fires this event
-addEventListener('daw:openclip', (e: any) => { const f = findClip(getSession(), e.detail?.id); if (f?.clip.kind !== 'midi') return; setUI({ midiClip: f.clip.id, midiSel: [] }); openPanel(f.clip.ext?.steps ? 'steps' : 'piano'); });
+// Double-clicking a MIDI clip in the timeline runs this with its id
+registerCommand({ id: 'midi.openEditor', title: 'Edit clip notes', menu: 'Event', when: has, run: (id?: string) => { const c = (id ? findClip(getSession(), id)?.clip : undefined) ?? edt.target()?.clip; if (c?.kind !== 'midi') { toast('Select a MIDI clip first'); return; } setUI({ midiClip: c.id, midiSel: [] }); openPanel(c.ext?.steps ? 'steps' : 'piano'); } });
 setTimeout(() => { if ((window as any).daw) (window as any).daw.midi = { ...edt, ...live, ops, importMidi, exportMidi, rollPoint, rollView, samplesReady, inst, meterSegs }; });

@@ -1,8 +1,9 @@
 // What the user has selected, in the forms commands need.
 import { isPlaying, locate, playhead } from '../../audio/engine';
-import { edit, getSession, getUI, setUI } from '../../model/store';
+import { edit, getSession, getUI, selMoved, setUI } from '../../model/store';
 import { clipsOf, type Clip, type ID, type Session } from '../../model/types';
 import { cloneClip, endOf, expandGroups, expandTracks, type Clipboard } from './ops';
+/** undo can put the selected clips somewhere else: playback starts from there again */ selMoved.add(p => { if (!isPlaying()) locate(p); });
 export const suspended = () => !!getUI().groupsSuspended;
 /** Set the edit selection. Clips wholly inside become the selected clips. */
 export function selectRange(a: number, b: number, tracks: ID[], move = true) { if (b < a) [a, b] = [b, a]; a = Math.max(0, Math.round(a)); b = Math.round(b); const s = getSession(), ids = expandTracks(s, tracks, suspended()), set = new Set(ids); const sel = b > a ? s.tracks.filter(t => set.has(t.id)).flatMap(t => clipsOf(t).filter(c => c.start >= a && endOf(c) <= b).map(c => c.id)) : []; setUI({ selStart: a, selEnd: b, selTracks: ids, selClips: sel, objSel: false }); if (move && !isPlaying()) locate(a); }
@@ -10,7 +11,8 @@ export function selectClips(ids: Iterable<ID>, move = true) { const s = getSessi
 /** clips that clip-level commands act on: selected ones, else any the range or cursor touches */
 export function targets(): Set<ID> { const u = getUI(), s = getSession(); const live = u.selClips.length ? new Set(s.tracks.flatMap(t => clipsOf(t).map(c => c.id))) : null, still = live ? u.selClips.filter(i => live.has(i)) : []; /* undo and playlist changes can take selected clips away */ if (still.length) return expandGroups(s, still); const set = new Set(u.selTracks), b = Math.max(u.selEnd, u.selStart + 1); return new Set(s.tracks.filter(t => set.has(t.id)).flatMap(t => clipsOf(t).filter(c => c.start < b && endOf(c) > u.selStart).map(c => c.id))); }
 export const targetClips = (): Clip[] => { const x = targets(); return getSession().tracks.flatMap(t => clipsOf(t).filter(c => x.has(c.id))); };
-export const editTracks = () => expandTracks(getSession(), getUI().selTracks, suspended()); export const hasRange = () => getUI().selEnd > getUI().selStart && getUI().selTracks.length > 0; export const hasClips = () => targets().size > 0; export const cursor = () => (isPlaying() ? Math.round(playhead()) : getUI().selStart);
+export const editTracks = () => expandTracks(getSession(), getUI().selTracks, suspended()); export const hasRange = () => getUI().selEnd > getUI().selStart && getUI().selTracks.length > 0; export const hasClips = () => targets().size > 0; /** The insertion point: the playhead while playing, else where the last click was. That can be inside a selected clip. */ export const cursor = () => { const p = Math.round(playhead()), u = getUI(); return isPlaying() || (u.objSel && p > u.selStart && p < u.selEnd) ? p : u.selStart; };
+/** What a click without a drag does on a clip: selects it, and leaves the insertion where the click was */ export const pickClip = (id: ID, at: number) => { selectClips([id], false); if (!isPlaying()) locate(at); };
 /** tracks whose main view is an automation lane are edited as automation only */
 export const lanesOf = (ids: ID[]) => Object.fromEntries(ids.map(id => [id, getSession().tracks.find(t => t.id === id)?.viewLane || undefined])) as Record<ID, string | undefined>;
 export function copyClips(s: Session, ids: Set<ID>, order: ID[]): Clipboard { const cs = s.tracks.flatMap(t => clipsOf(t).filter(c => ids.has(c.id))), a = Math.min(...cs.map(c => c.start)), b = Math.max(...cs.map(endOf)); return { len: b - a, tracks: order.map(id => ({ clips: clipsOf(s.tracks.find(t => t.id === id)!).filter(c => ids.has(c.id)).map(c => cloneClip(c, { start: c.start - a })), auto: {} })) }; }

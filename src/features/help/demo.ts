@@ -5,7 +5,7 @@ import { newSession, saveSession } from '../../storage/session';
 import { addMedia } from '../../storage/import';
 import { defaults, fxDef } from '../../fx/registry';
 import type { Clip, Insert, Note } from '../../model/types';
-const SR = 48000, BPM = 112, BEAT = Math.round((60 / BPM) * SR), BAR = BEAT * 4; const hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
+/* a tempo whose beats are whole samples (25,600), so every clip sits exactly on its bar */ const SR = 48000, BPM = 112.5, BEAT = Math.round((60 / BPM) * SR), BAR = BEAT * 4; const hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
 let seed = 1; const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) | 0; return seed / 2147483648; };
 const buf = (n: number) => new Float32Array(n); type Voice = (t: number, i: number) => number; const put = (b: Float32Array, at: number, len: number, f: Voice) => { for (let i = 0; i < len && at + i < b.length; i++) b[at + i] += f(i / SR, i); };
 const kick = (b: Float32Array, at: number) => { let p = 0; put(b, at, SR * 0.4, t => { p += (45 + 110 * Math.exp(-t * 32)) / SR; return Math.sin(p * 6.2832) * Math.exp(-t * 9) * 0.85; }); };
