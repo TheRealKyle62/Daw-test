@@ -33,14 +33,16 @@ The goal is a Pro Tools-style workstation that runs in a browser tab: multitrack
 | **All 344 features** | **327** | **6** | **11** |
 <!--/progress-->
 
-A tick means the feature works and an automated test covers it. Details are in [docs/FEATURES.md](docs/FEATURES.md).
+A tick means the feature works and links to the automated test that covers it. The links are in [docs/FEATURES.md](docs/FEATURES.md).
 
 ### What's left
 
-- **Surround and Atmos-style formats.** The engine is stereo. This is a rebuild of the mixer's core, not an add-on
-- **AAF import and export.** EDL and DAWproject work
 - **Collaboration.** Needs accounts and paid storage, so it waits for a decision
-- **Smaller gaps.** Choice of pan law, pre-fader listen, talkback, cue mixes, several outputs per track, per-track delay, clip launcher, notation, MPE, transcription and stem separation
+- **Native helper app and remote control page.** Both need something running outside the browser
+- **Transcription and stem separation.** Need a licensed model small enough to run locally
+- **ADM BWF export and translations.** Not started
+- **Partly there.** The six 🟡 items in the feature list each say what is missing
+- **A licence for this project.** Not chosen yet. The outside code it uses is listed in [THIRD-PARTY.md](THIRD-PARTY.md)
 
 ### Checked by machine, not by a person
 
