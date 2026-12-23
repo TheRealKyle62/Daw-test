@@ -36,3 +36,9 @@ test('effects apply to clips, restoration and spectral edits work from their win
   for (const p of ['spectral', 'pitch', 'elastic']) { await page.evaluate(p => { (window as any).sel('voice'); daw.setUI({ panels: [p], size_bottom: 330 }); }, p); await page.waitForTimeout(1500); await page.screenshot({ path: `test-results/process-${p}.png` }); }
   await page.evaluate(() => daw.setUI({ theme: 'light', panels: ['pitch'] })); await page.waitForTimeout(500); await page.screenshot({ path: 'test-results/process-pitch-light.png' }); expect(errs).toEqual([]);
 });
+
+test('a stretched clip trims its neighbour instead of covering it', async ({ page }) => {
+  await start(page); const r = await page.evaluate(async () => { const W = window as any; daw.setUI({ selTracks: [W.T.voice], selClips: [], selStart: 96000, selEnd: 96000 }); await daw.runCommand('edit.separate'); let c = [...W.clipOf('voice')].sort((a: any, b: any) => a.start - b.start); await dawProcess.stretchClip({ clipId: c[0].id, length: 120000 }); const g = (k: string) => [...W.clipOf(k)].sort((a: any, b: any) => a.start - b.start).map((c: any) => [c.start, c.length, c.offset]); const a = g('voice'); daw.undo(); const b = g('voice'); await dawProcess.commitWarp('Both', W.clipOf('voice').map((c: any) => { const w = dawProcess.warpOf(c); return { clip: c, w, }; }));
+    daw.setUI({ selClips: W.clipOf('voice').map((c: any) => c.id) }); return { a, b }; });
+  expect(r.a[0].slice(0, 2)).toEqual([0, 120000]); expect(r.a[1]).toEqual([120000, 72000, 120000]); expect(r.b.map((x: any) => x.slice(0, 2))).toEqual([[0, 96000], [96000, 96000]]);
+});
