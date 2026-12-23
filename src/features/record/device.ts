@@ -22,7 +22,7 @@ export async function openInput(deviceId = preferredInput(), given?: MediaStream
   closeInput(); stream = s; const id = s.getAudioTracks()[0].getSettings().deviceId; if (!given && id) setPref('daw.input', id); s.getAudioTracks()[0].addEventListener('ended', () => { if (stream === s) { closeInput(); } }); connect(); setUI({ inputOpen: true }); return info!;
 }
 export function closeInput() { source?.disconnect(); source = null; bound = null; stream?.getTracks().forEach(t => t.stop()); stream = null; info = null; setUI({ inputOpen: false }); emit(); }
-export const inputOpen = () => !!stream && stream.active;
+/** The open input, for talkback */ export const inputStream = () => stream; export const inputOpen = () => !!stream && stream.active;
 onEngine('viz', () => { if (stream && bound !== workletNode()) connect(); });
 // Calibration, saved per device and sample rate
 const calKey = () => `daw.latency.${info?.deviceId || 'default'}.${audioContext()?.sampleRate ?? 0}`;
