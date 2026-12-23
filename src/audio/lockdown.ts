@@ -1,0 +1,14 @@
+// Closes the room before a script runs in it. Used in the audio worklet and in throwaway workers, never on the page itself.
+// Everything that isn't plain JavaScript is removed from the global scope, so a script can't reach files, the network, other
+// sessions or the page. Building code from text is blocked too, since that is the way back to import().
+const KEEP = new Set(('globalThis Infinity NaN undefined isFinite isNaN parseFloat parseInt decodeURI decodeURIComponent encodeURI encodeURIComponent escape unescape Object Boolean Symbol Error AggregateError EvalError RangeError ReferenceError SyntaxError TypeError URIError SuppressedError Number BigInt Math Date String RegExp Array Int8Array Uint8Array Uint8ClampedArray Int16Array Uint16Array Int32Array Uint32Array BigInt64Array BigUint64Array Float16Array Float32Array Float64Array Map Set WeakMap WeakSet WeakRef FinalizationRegistry ArrayBuffer SharedArrayBuffer DataView Atomics JSON Iterator AsyncIterator Promise Reflect Proxy Intl console sampleRate currentTime currentFrame constructor toString valueOf hasOwnProperty isPrototypeOf propertyIsEnumerable toLocaleString __defineGetter__ __defineSetter__ __lookupGetter__ __lookupSetter__ __proto__').split(' '));
+export const RealFunction = Function; let done = false;
+export function lockdown() {
+  if (done) return; done = true; const no = () => { throw new Error('Scripts can’t build code from text'); };
+  for (const f of [function () {}, async function () {}, function* () {}, async function* () {}]) Object.defineProperty(Object.getPrototypeOf(f), 'constructor', { value: no, writable: false, configurable: false });
+  const left: string[] = []; for (let o: any = globalThis; o && o !== Object.prototype; o = Object.getPrototypeOf(o)) for (const k of Reflect.ownKeys(o)) { if (typeof k !== 'string' || KEEP.has(k)) continue; if (!Reflect.deleteProperty(o, k)) { try { Object.defineProperty(o, k, { value: undefined, writable: false, configurable: false }); } catch { try { o[k] = undefined; } catch { /* checked below */ } if (o[k] !== undefined) left.push(k); } } }
+  for (const o of [Atomics, Math, JSON, Reflect, RealFunction.prototype, Object.getPrototypeOf(Float32Array.prototype), Float32Array.prototype, Float64Array.prototype, Int32Array.prototype, ArrayBuffer.prototype, SharedArrayBuffer?.prototype].filter(Boolean)) Object.freeze(o);
+  const risky = left.filter(k => /fetch|XMLHttp|Socket|Transport|navigator|indexedDB|caches|import|Worker|EventSource|Broadcast|eval|Function|postMessage|storage/i.test(k)); if (risky.length) throw new Error(`This browser can’t run scripts safely (${risky[0]})`);
+}
+/** import() is syntax, so it can't be removed: refuse the word instead */
+export function refuse(code: string): string | null { return /\bimport\b/.test(code) ? 'Scripts can’t use the word "import"' : code.length > 200000 ? 'That script is too long' : null; }

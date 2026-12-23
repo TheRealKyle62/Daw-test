@@ -31,7 +31,9 @@ class Daw extends AudioWorkletProcessor {
     const r = this.rings[g.id]; if (this.playing && !this.over && this.pre <= 0 && r) { const w = Atomics.load(this.ctrl, C.writeK + r.idx); if (w >= this.k + n) { for (let i = 0; i < n; i++) { const j = (this.k + i) & RMASK; L[i] = r.l[j]; R[i] = r.r[j]; } if (this.fade[g.id]) { for (let i = 0; i < n; i++) { L[i] *= i / n; R[i] *= i / n; } this.fade[g.id] = 0; } } else { Atomics.add(this.ctrl, C.underruns, 1); this.fade[g.id] = 1; } }
     if (g.id === this.click.to && this.playing && this.ck === this.ck && (this.click.busy || this.ck < 0)) this.click.play(this.ck, n, this.loop, L, R, 0);
     if (g.monitor) { const a = this.inputs[g.monitor[0]], b = this.inputs[g.monitor[1] ?? g.monitor[0]]; if (a) for (let i = 0; i < n; i++) { L[i] += a[this.seg + i]; R[i] += (b ?? a)[this.seg + i]; } } };
-  process(ins: Float32Array[][], outs: Float32Array[][]): boolean {
+  dead = false;
+  process(ins: Float32Array[][], outs: Float32Array[][]): boolean { if (this.dead) return true; try { return this.run(ins, outs); } catch (x) { this.dead = true; this.playing = false; if (this.ctrl) Atomics.store(this.ctrl, C.playing, 0); this.send({ t: 'error', msg: `stopped after a fault (${(x as Error).message}). Your session is safe. Reload the page to get sound back` }); return true; } }
+  run(ins: Float32Array[][], outs: Float32Array[][]): boolean {
     const L = outs[0][0], R = outs[0][1] ?? new Float32Array(L.length), N = L.length, h = this.host; if (!h) return true; const inp = (this.inputs = ins[0] ?? []); for (let b = 0; b < BRIDGES; b++) { this.bIn[b] = ins[1 + b]; this.bOut[b] = outs[1 + b]; } const t0 = Date.now();
     for (let c = 0; c < inp.length && c < REC_CH; c++) { let p = this.inPk[c] * 0.98; const x = inp[c]; for (let i = 0; i < N; i++) { const a = Math.abs(x[i]); if (a > p) p = a; } this.inPk[c] = p; }
     let at = 0; while (at < N) { this.seg = at; let n = Math.min(N - at, 128);

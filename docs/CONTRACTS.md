@@ -24,7 +24,7 @@ Rules that let separate parts be built at the same time and still fit together.
 - Subclass `Fx` in `engine/fx/NAME.h`; add it to `engine/registry_fx.h` (types 10-99) or `engine/registry_inst.h` (100-149); describe it in TypeScript with the same type number and parameter order.
 - `process` is in place with n from 1 to 128, any size. No allocation in it. `param` may be called every block during automation, so it must be cheap and click-free (use `Smooth`).
 - Report real latency from `latency()`. No standard library: maths is in `fmath.h`, memory is `arr<T>(n)` / `xfree`.
-- Rebuild with `npm run engine` and commit `public/engine.wasm`.
+- Rebuild with `npm run engine` and commit `src/wasm/engine.wasm`.
 
 ## Interface
 

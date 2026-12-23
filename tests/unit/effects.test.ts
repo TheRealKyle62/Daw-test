@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { effectDefs } from '../../src/features/effects/defs';
 import { idealCurve } from '../../src/features/effects/curves';
 import { fxDef, type FxDef } from '../../src/fx/registry';
-const mod = new WebAssembly.Module(readFileSync(process.env.FXWASM ?? 'public/engine.wasm'));
+const mod = new WebAssembly.Module(readFileSync(process.env.FXWASM ?? 'src/wasm/engine.wasm'));
 type Buf2 = [Float32Array, Float32Array]; type Sig = (i: number) => number;
 class Rig {
   ex: any; h: number; def: FxDef; p: number; mem: ArrayBuffer | null = null; v!: Float32Array[];

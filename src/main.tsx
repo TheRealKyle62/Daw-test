@@ -1,3 +1,4 @@
+import { expose } from './model/debug';
 import '@fontsource/barlow-semi-condensed/500.css'; import '@fontsource/barlow-semi-condensed/600.css'; import './ui/theme.css';
 import { createRoot } from 'react-dom/client';
 import * as store from './model/store'; import * as commands from './model/commands'; import * as engine from './audio/engine'; import * as factory from './model/factory'; import * as storage from './storage/session'; import * as importer from './storage/import'; import * as time from './model/time'; import * as fx from './fx/registry'; import * as ui from './ui/registry';
@@ -6,5 +7,5 @@ import.meta.glob(['./features/*/index.ts', './features/*/index.tsx'], { eager: t
 let theme: 'dark' | 'light' = 'dark'; try { theme = localStorage.getItem('daw.theme') === 'light' ? 'light' : 'dark'; } catch { /* storage unavailable */ }
 store.setUI({ home: true, theme });
 /** Scripting and test access from the browser console */
-(window as any).daw = { ...store, ...commands, ...factory, ...storage, ...importer, engine, time, fx, ui };
+expose('daw', { ...store, ...commands, ...factory, ...storage, ...importer, engine, time, fx, ui });
 createRoot(document.getElementById('root')!).render(<App />);

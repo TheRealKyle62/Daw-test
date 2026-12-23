@@ -1,4 +1,5 @@
 // Main-thread side of the audio engine: context, transport, playhead, meters, offline rendering.
+import engineUrl from '../wasm/engine.wasm?url';
 import workletUrl from './worklet?worker&url';
 import StreamWorker from './stream.worker?worker';
 import RenderWorker from './render.worker?worker';
@@ -14,13 +15,17 @@ let starting: Promise<void> | null = null, gen = 0; const prepared = new Map<num
 /** Events: 'transport' (playing changed or located), 'viz' ({gr, viz, inputs}), 'stopped' ({position}) */
 export function onEngine(ev: 'transport' | 'viz' | 'stopped' | 'boot' | 'script' | 'bparam', f: (v: any) => void) { (listeners.get(ev) ?? listeners.set(ev, new Set()).get(ev)!).add(f); return () => void listeners.get(ev)!.delete(f); }
 const emit = (ev: string, v?: any) => listeners.get(ev)?.forEach(f => f(v)); const toW = (m: ToWorklet, tr: Transferable[] = []) => node?.port.postMessage(m, tr), toS = (m: ToStream) => stream?.postMessage(m);
-export const engineModule = async () => (mod ??= await WebAssembly.compile(await (await fetch(`${import.meta.env.BASE_URL}engine.wasm`)).arrayBuffer()));
+/** The file name carries a hash of its contents, so a new version is never mixed up with a stored old one */ const loadWasm = async () => { const r = await fetch(engineUrl); if (!r.ok) throw new Error(`the audio engine didn't download (${r.status}). Check your connection and try again`); return r.arrayBuffer(); }; /** counts audio blocks; stands still if the audio thread hangs */ export const heartbeat = () => (ctrl ? Atomics.load(ctrl, C.blockSeq) : -1);
+export const engineModule = async () => (mod ??= await WebAssembly.compile(await loadWasm()));
 let position = 0, playing = false, startAt = 0, slots = new Map<string, number>(), latencySamples = 0;
 /** the longest each step of starting may take, ms */ export const WAIT = { load: 30000, boot: 15000, resume: 2500, hook: 15000, prepare: 15000, ack: 3000 };
 const BLOCKED = 'The browser is holding back sound. Press play again to allow it';
 /** Starts audio. Must first be called from a click or key press. Safe to call repeatedly: after a failure the next call starts afresh. Fails, having said why, when no sound can be made. */
 export function startAudio(): Promise<void> { if (ctx && (ctx.sampleRate !== getSession().sampleRate || ctx.state === 'closed')) shutdown(); starting ??= boot(); /* phones only allow this inside the tap itself, so nothing may be awaited first */ if (ctx && ctx.state !== 'running') void ctx.resume().catch(() => {}); return starting.then(running).catch(e => { if (!(e instanceof Cancelled)) toast(e.message === BLOCKED ? BLOCKED : `Audio couldn't start: ${e.message}. Press play to try again`, 'error'); throw e; }); }
 async function running() { const c = ctx; if (!c) throw new Cancelled(); if (c.state === 'running') return; let f = () => {}; try { await within(new Promise<void>(res => { f = () => { if (c.state === 'running') res(); }; c.addEventListener('statechange', f); f(); }), WAIT.resume, BLOCKED); } finally { c.removeEventListener('statechange', f); } }
+const lost: unknown[] = [];
+/** For a stuck audio thread. Touching the old context would freeze the page while Chrome waits for it, so it is left alone and a new one starts on the next play. */
+export function abandon() { lost.push(ctx, node); ctx = null; node = null; stream?.terminate(); stream = null; starting = null; playing = false; prepared.clear(); emit('transport'); }
 export function shutdown() { stop(); const c = ctx; ctx = null; if (c && c.state !== 'closed') void c.close().catch(() => {}); node = null; stream?.terminate(); stream = null; starting = null; prepared.clear(); }
 async function boot() { let c: AudioContext | null = null; try { if (!globalThis.crossOriginIsolated) throw new Error('this page needs cross-origin isolation headers (see vercel.json)'); c = ctx = new AudioContext({ sampleRate: getSession().sampleRate, latencyHint: getUI().latencyHint ?? 'interactive' }); await build(c); } catch (e) { if (ctx === c) shutdown(); else if (c && c.state !== 'closed') void c.close().catch(() => {}); throw e; } }
 /** the browser took the sound away, e.g. for a phone call. Changing the output device also does this for a moment */

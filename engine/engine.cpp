@@ -20,39 +20,41 @@ struct Mod;
 struct Strip{ Mod*mods=0; int src=0,idx=0,out=-1,vca=-1,lat=0; bool mono=false,used=false; Fx*fx[NINS]={}; bool byp[NINS]={}; int sc[NINS]; Dly bd[NINS]; Dly in,od; Send s[NSEND];
   float vol=0,pan=-1,panR=1,mute=0,smute=0,width=1,trim=0; Ramp gL,gR; bool init=false; Lane*lanes=0; float vcaDb=0;bool vcaMute=false; float mtr[4]={}; int nx=0,listen=0;bool lOn=false;float lgA=0,lgP=0; XOut xo[NXO]; Dly ld; Wide*w=0; float sp[7]={0,1,0,0,1,-144,1}; };
 static Strip S[MAXS]; static Fx* F[MAXFX]; static double busL[MAXBUS][MAXB],busR[MAXBUS][MAXB]; static int order[MAXS],nOrder=0;
+// Every index from outside is checked: a bad one is ignored instead of writing over memory
+INL bool okF(int h){return h>0&&h<MAXFX&&F[h];} INL bool okS(int s){return (unsigned)s<MAXS;} INL bool okB(int b){return (unsigned)b<MAXBUS;} INL int inB(int b){return okB(b)?b:-1;}
 static float inL[MAXS][MAXB],inR[MAXS][MAXB],outL[MAXB],outR[MAXB],kL[MAXB],kR[MAXB],tL[MAXB],tR[MAXB]; static float mtrs[MAXS*4]; static int badFx=-1; static bool autoOn=true;
 #include "surround.h"
 extern "C" void __wasm_call_ctors();
 EX(init) void init(float sr){ __wasm_call_ctors(); SR=sr; }
-EX(xmalloc) void* e_malloc(int n){return xalloc(n);} EX(xmfree) void e_free(void*p){xfree(p);}
-EX(in_l) float* in_l(int s){return inL[s];} EX(in_r) float* in_r(int s){return inR[s];} EX(out_l) float* out_l(){return outL;} EX(out_r) float* out_r(){return outR;} EX(meters) float* meters(){return mtrs;}
-EX(bus_l) double* bus_l(int b){return busL[b];} EX(bus_r) double* bus_r(int b){return busR[b];}
+EX(xmalloc) void* e_malloc(int n){return n<0?0:xalloc(n);} EX(xmfree) void e_free(void*p){xfree(p);}
+EX(in_l) float* in_l(int s){return inL[okS(s)?s:0];} EX(in_r) float* in_r(int s){return inR[okS(s)?s:0];} EX(out_l) float* out_l(){return outL;} EX(out_r) float* out_r(){return outR;} EX(meters) float* meters(){return mtrs;}
+EX(bus_l) double* bus_l(int b){return busL[okB(b)?b:0];} EX(bus_r) double* bus_r(int b){return busR[okB(b)?b:0];}
 // effects
 EX(fx_new) int fx_new(int type){ for(int i=1;i<MAXFX;i++) if(!F[i]){ F[i]=makeFx(type); return F[i]?i:0; } return 0; }
 EX(fx_free) void fx_free(int h){ if(h<=0||h>=MAXFX||!F[h])return; for(int s=0;s<MAXS;s++)for(int i=0;i<NINS;i++){if(S[s].fx[i]==F[h])S[s].fx[i]=0; if(S[s].w)for(auto&f:S[s].w->fx[i])if(f==F[h])f=0;} delete (Pads*)F[h]->pads; delete F[h];F[h]=0; }
-EX(fx_param) void fx_param(int h,int i,float v){ if(F[h])F[h]->param(i,v); }
-EX(fx_latency) int fx_latency(int h){ return F[h]?F[h]->latency():0; }
-EX(fx_reset) void fx_reset(int h){ if(F[h])F[h]->reset(); }
-EX(fx_event) void fx_event(int h,int t,int a,float b,int off){ if(F[h])F[h]->event(t,a,b,off); }
-EX(fx_data) void fx_data(int h,int slot,const float*p,int len,int ch){ if(F[h])F[h]->data(slot,p,len,ch); }
-EX(fx_gr) float fx_gr(int h){ return F[h]?F[h]->gr:0; }
-static int vlen; EX(fx_viz) float* fx_viz(int h){ vlen=0; return F[h]?F[h]->viz(&vlen):0; } EX(fx_viz_len) int fx_viz_len(){return vlen;}
-EX(fx_process) void fx_process(int h,float*L,float*R,float*a,float*b,int n){ if(F[h])F[h]->process(L,R,a,b,n); } // direct access for offline clip processing and tests
+EX(fx_param) void fx_param(int h,int i,float v){ if(okF(h))F[h]->param(i,v); }
+EX(fx_latency) int fx_latency(int h){ return okF(h)?F[h]->latency():0; }
+EX(fx_reset) void fx_reset(int h){ if(okF(h))F[h]->reset(); }
+EX(fx_event) void fx_event(int h,int t,int a,float b,int off){ if(okF(h))F[h]->event(t,a,b,off); }
+EX(fx_data) void fx_data(int h,int slot,const float*p,int len,int ch){ if(okF(h))F[h]->data(slot,p,len,ch); }
+EX(fx_gr) float fx_gr(int h){ return okF(h)?F[h]->gr:0; }
+static int vlen; EX(fx_viz) float* fx_viz(int h){ vlen=0; return okF(h)?F[h]->viz(&vlen):0; } EX(fx_viz_len) int fx_viz_len(){return vlen;}
+EX(fx_process) void fx_process(int h,float*L,float*R,float*a,float*b,int n){ if(okF(h))F[h]->process(L,R,a,b,n); } // direct access for offline clip processing and tests
 // graph
-EX(strip_set) void strip_set(int s,int src,int idx,int out,int vca,int mono,int lat,int inDelay,int outDelay){ Strip&t=S[s]; if(!t.used){t.init=false;} t.used=true;t.src=src;t.idx=idx;t.out=out;t.vca=vca;t.mono=mono;t.lat=lat;t.in.set(inDelay);t.od.set(outDelay); }
-EX(strip_fx) void strip_fx(int s,int i,int h,int byp,int sc){ S[s].fx[i]=h>0?F[h]:0; S[s].byp[i]=byp; S[s].sc[i]=sc; S[s].bd[i].set(h>0&&byp&&F[h]?F[h]->latency():0); }
-EX(strip_send) void strip_send(int s,int i,int bus,int pre,int delay){ Send&x=S[s].s[i]; if(x.bus!=bus)x.init=false; x.bus=bus;x.pre=pre;x.dl.set(delay); }
+EX(strip_set) void strip_set(int s,int src,int idx,int out,int vca,int mono,int lat,int inDelay,int outDelay){ if(!okS(s))return; if((src==SRC_BUS||src==SRC_MASTER)&&!okB(idx))src=SRC_NONE; out=inB(out); if(!okS(vca))vca=-1; Strip&t=S[s]; if(!t.used){t.init=false;} t.used=true;t.src=src;t.idx=idx;t.out=out;t.vca=vca;t.mono=mono;t.lat=lat;t.in.set(inDelay);t.od.set(outDelay); }
+EX(strip_fx) void strip_fx(int s,int i,int h,int byp,int sc){ if(!okS(s)||(unsigned)i>=NINS)return; sc=inB(sc); if(h>0&&!okF(h))h=0; S[s].fx[i]=h>0?F[h]:0; S[s].byp[i]=byp; S[s].sc[i]=sc; S[s].bd[i].set(h>0&&byp&&F[h]?F[h]->latency():0); }
+EX(strip_send) void strip_send(int s,int i,int bus,int pre,int delay){ if(!okS(s)||(unsigned)i>=NSEND)return; bus=inB(bus); Send&x=S[s].s[i]; if(x.bus!=bus)x.init=false; x.bus=bus;x.pre=pre;x.dl.set(delay); }
 static void lanesFree(Strip&t){ while(t.lanes){Lane*n=t.lanes->next;xfree(t.lanes->p);xfree(t.lanes);t.lanes=n;} }
 static void modsFree(Strip&t);
-EX(strip_free) void strip_free(int s){ Strip&t=S[s]; lanesFree(t); modsFree(t); t.used=false;t.init=false;t.vcaDb=0;t.vcaMute=false; for(int i=0;i<NINS;i++)t.fx[i]=0; for(int i=0;i<NSEND;i++){t.s[i].bus=-1;} t.nx=0;t.listen=0;t.lOn=false;t.lgA=t.lgP=0;delete t.w;t.w=0; for(int i=0;i<4;i++)t.mtr[i]=mtrs[s*4+i]=0; }
-EX(order_set) void order_set(int*p,int n){ nOrder=n<MAXS?n:MAXS; for(int i=0;i<nOrder;i++)order[i]=p[i]; }
+EX(strip_free) void strip_free(int s){ if(!okS(s))return; Strip&t=S[s]; lanesFree(t); modsFree(t); t.used=false;t.init=false;t.vcaDb=0;t.vcaMute=false; for(int i=0;i<NINS;i++)t.fx[i]=0; for(int i=0;i<NSEND;i++){t.s[i].bus=-1;} t.nx=0;t.listen=0;t.lOn=false;t.lgA=t.lgP=0;delete t.w;t.w=0; for(int i=0;i<4;i++)t.mtr[i]=mtrs[s*4+i]=0; }
+EX(order_set) void order_set(int*p,int n){ nOrder=0; for(int i=0;i<n&&nOrder<MAXS;i++)if(okS(p[i]))order[nOrder++]=p[i]; }
 // targets: 0 vol dB,1 pan,2 mute,3 panR,4 solo-mute,5 width,6 trim dB,10+i send dB,20+i send mute,30+i send pan,40-46 surround x,y,z,divergence,centre,LFE dB,spread,1000+insert*100+param
 static void setT(Strip&t,int k,float v){ if(k>=1000){int i=(k-1000)/100;if(i<NINS&&t.fx[i]){t.fx[i]->param((k-1000)%100,v);if(t.w)for(Fx*f:t.w->fx[i])if(f)f->param((k-1000)%100,v);}} else if(k>=30){if(k<40)t.s[k-30].pan=v;else if(k<47){t.sp[k-40]=v;if(t.w)t.w->dirty=true;}} else if(k>=20)t.s[k-20].mute=v; else if(k>=10)t.s[k-10].lev=v; else switch(k){case 0:t.vol=v;break;case 1:t.pan=v;break;case 2:t.mute=v;break;case 3:t.panR=v;break;case 4:t.smute=v;break;case 5:t.width=v;break;case 6:t.trim=v;} }
 #include "mods.h"
-EX(strip_param) void strip_param(int s,int k,float v){ setB(S[s],k,v); }
-EX(lanes_clear) void lanes_clear(int s){ lanesFree(S[s]); }
+EX(strip_param) void strip_param(int s,int k,float v){ if(okS(s)&&v==v)setB(S[s],k,v); }
+EX(lanes_clear) void lanes_clear(int s){ if(okS(s))lanesFree(S[s]); }
 // data: n pairs of (time,value,curve) doubles
-EX(lane_add) void lane_add(int s,int target,double*d,int n){ if(n<=0)return; Lane*l=(Lane*)xalloc(sizeof(Lane)); l->p=arr<Pt>(n);l->n=n;l->target=target; for(int i=0;i<n;i++){l->p[i].t=d[i*3];l->p[i].v=(float)d[i*3+1];l->p[i].c=(int)d[i*3+2];} l->next=S[s].lanes;S[s].lanes=l; }
+EX(lane_add) void lane_add(int s,int target,double*d,int n){ if(n<=0||!okS(s))return; Lane*l=(Lane*)xalloc(sizeof(Lane)); if(!l)return; l->p=arr<Pt>(n); if(!l->p){xfree(l);return;}l->n=n;l->target=target; for(int i=0;i<n;i++){l->p[i].t=d[i*3];l->p[i].v=(float)d[i*3+1];l->p[i].c=(int)d[i*3+2];} l->next=S[s].lanes;S[s].lanes=l; }
 EX(auto_enable) void auto_enable(int on){autoOn=on;}
 static float laneAt(Lane*l,double t){ Pt*p=l->p;int n=l->n; if(t<p[0].t)return p[0].v; if(t>=p[n-1].t)return p[n-1].v; int c=l->cur; if(c>=n-1||p[c].t>t||t-p[c].t>1e6){int a=0,b=n-1;while(b-a>1){int m=(a+b)/2;if(p[m].t<=t)a=m;else b=m;}c=a;} while(c<n-2&&p[c+1].t<=t)c++; l->cur=c; Pt&A=p[c],&B=p[c+1]; if(A.c==1)return A.v; double x=B.t>A.t?(t-A.t)/(B.t-A.t):1; if(A.c==2)x=x*x*(3-2*x); else if(A.c==3)x=x*x; return A.v+(B.v-A.v)*(float)x; }
 INL float pansin(float cyc){return (float)dsin((double)cyc*2*PI);}

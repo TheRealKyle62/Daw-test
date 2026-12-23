@@ -9,10 +9,10 @@ static float modOut[MAXMOD]; EX(mod_out) float* mod_out(){return modOut;} static
 // The value a modulated parameter should have when nothing moves it. Faders, knobs and automation all arrive here.
 static void setB(Strip&t,int k,float v){ bool h=false; for(Mod*m=t.mods;m;m=m->next)if(m->target==k){m->base=v;h=true;} if(!h)setT(t,k,v); }
 static void modsFree(Strip&t){ while(t.mods){Mod*n=t.mods->next;delete t.mods;t.mods=n;} }
-EX(mods_clear) void mods_clear(int s){ modsFree(S[s]); }
+EX(mods_clear) void mods_clear(int s){ if(okS(s))modsFree(S[s]); }
 // d: target env wave scale src id depth lo hi base sens att rel seed y, then (time, cycles) pairs. scale 0 linear, 1 logarithmic, 2 decibels.
-EX(mod_add) void mod_add(int s,double*d,int n){ Mod*m=new Mod(); m->target=(int)d[0];m->env=(int)d[1];m->wave=(int)d[2];m->scale=(int)d[3];m->src=(int)d[4];m->id=(int)d[5];m->depth=d[6];m->lo=d[7];m->hi=d[8];m->base=d[9];m->sens=d[10];m->att=1-(float)dexp(-1./(tmax(.05,d[11])*.001*SR));m->rel=1-(float)dexp(-1./(tmax(1.,d[12])*.001*SR));m->seed=d[13];m->y=d[14]; m->n=n;if(n){m->p=(ModPt*)xalloc(n*sizeof(ModPt));for(int i=0;i<n;i++)m->p[i]={d[15+i*2],d[16+i*2]};} Mod**q=&S[s].mods;while(*q)q=&(*q)->next;*q=m; }
-EX(mod_level) float mod_level(int s,int i){ Mod*m=S[s].mods; while(m&&i--)m=m->next; return m?m->y:0; }
+EX(mod_add) void mod_add(int s,double*d,int n){ if(!okS(s))return; Mod*m=new Mod(); m->target=(int)d[0];m->env=(int)d[1];m->wave=(int)d[2];m->scale=(int)d[3];m->src=(int)d[4];m->id=(int)d[5];m->depth=d[6];m->lo=d[7];m->hi=d[8];m->base=d[9];m->sens=d[10];m->att=1-(float)dexp(-1./(tmax(.05,d[11])*.001*SR));m->rel=1-(float)dexp(-1./(tmax(1.,d[12])*.001*SR));m->seed=d[13];m->y=d[14]; m->n=n;if(n){m->p=(ModPt*)xalloc(n*sizeof(ModPt));for(int i=0;i<n;i++)m->p[i]={d[15+i*2],d[16+i*2]};} Mod**q=&S[s].mods;while(*q)q=&(*q)->next;*q=m; }
+EX(mod_level) float mod_level(int s,int i){ if(!okS(s))return 0; Mod*m=S[s].mods; while(m&&i--)m=m->next; return m?m->y:0; }
 // Followers listen to the track before its effects, or to a bus.
 static void modsListen(Strip&t,int si,int n){ for(Mod*m=t.mods;m;m=m->next)if(m->env){ float y=m->y,a=m->att,r=m->rel; double*bl=0,*br=0; if(m->src>=0){bl=busL[m->src];br=busR[m->src];} else if(t.src==SRC_BUS||t.src==SRC_MASTER){bl=busL[t.idx];br=busR[t.idx];} float*L=inL[si],*R=t.mono?inL[si]:inR[si]; bool none=!bl&&t.src!=SRC_STREAM; for(int i=0;i<n;i++){float x=none?0:bl?tmax(fabs_((float)bl[i]),fabs_((float)br[i])):tmax(fabs_(L[i]),fabs_(R[i]));y+=(x-y)*(x>y?a:r);} m->y=y<1e-9f?0:y; } }
 // lo/hi: which targets to move now

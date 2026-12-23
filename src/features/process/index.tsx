@@ -1,4 +1,5 @@
 // Rendered clip processing, elastic audio, pitch editing and restoration.
+import { expose } from '../../model/debug';
 import { registerCommand } from '../../model/commands'; import { findClip, getSession, toast } from '../../model/store'; import { clipMenu, openPanel, registerPanel, registerSlot } from '../../ui/registry'; import { ask } from '../../ui/controls'; import { useUI } from '../../model/store';
 import { ClipFx, quickFx } from './ClipFx'; import { Restore, restore, learnNoise } from './Restore'; import { Elastic } from './Elastic'; import { Pitch } from './Pitch'; import { Spectral, spectralEdit } from './Spectral'; import * as ops from './ops'; import { dsp } from './pool';
 registerPanel({ id: 'clipfx', title: 'Process clips', component: ClipFx, dock: 'float', w: 620 }, { id: 'restore', title: 'Restore audio', component: Restore, dock: 'float', w: 540 }, { id: 'elastic', title: 'Elastic audio', component: Elastic, dock: 'bottom' }, { id: 'pitch', title: 'Pitch editor', component: Pitch, dock: 'bottom' }, { id: 'spectral', title: 'Spectral editor', component: Spectral, dock: 'bottom' });
@@ -10,4 +11,4 @@ on('process.quantiseAudio', 'Quantise audio to 1/16', 'Event', () => ops.quantis
 registerCommand({ id: 'process.stretchClip', title: 'Stretch one clip', hidden: true, run: ops.stretchClip }, { id: 'process.warpClip', title: 'Warp one clip', hidden: true, run: ops.warpClip });
 clipMenu.push('process.open', 'process.elastic', 'process.pitch', 'process.spectral', 'process.restore', 'process.original');
 registerSlot('status', function Busy() { const n = useUI(u => u.processing ?? 0); return n ? <span role="status">Rendering clips</span> : null; });
-(window as any).dawProcess = { ...ops, dsp, restore, learnNoise, spectralEdit, clip: (id: string) => findClip(getSession(), id)?.clip };
+expose('dawProcess', { ...ops, dsp, restore, learnNoise, spectralEdit, clip: (id: string) => findClip(getSession(), id)?.clip });
