@@ -18,7 +18,7 @@ registerCommand(
   { id: 'auto.toStart', title: 'Write automation to start', menu: 'Event', run: () => writeRange(targets(), 0, Math.round(playhead()), 'Write to start') },
   { id: 'auto.toEnd', title: 'Write automation to end', menu: 'Event', run: () => writeRange(targets(), Math.round(playhead()), Infinity, 'Write to end') },
   { id: 'auto.toAll', title: 'Write automation to whole track', menu: 'Event', run: () => writeRange(targets(), 0, Infinity, 'Write to all') },
-  { id: 'auto.toSel', title: 'Write automation to selection', menu: 'Event', keys: ['Mod+Slash'], run: () => { const u = getUI(); if (u.selEnd <= u.selStart) { toast('Make a selection in the Edit window first'); return; } writeRange(targets(), u.selStart, u.selEnd, 'Write to selection'); } },
+  { id: 'auto.toSel', title: 'Write automation to selection', menu: 'Event', keys: ['Mod+Alt+Slash'], run: () => { const u = getUI(); if (u.selEnd <= u.selStart) { toast('Make a selection in the Edit window first'); return; } writeRange(targets(), u.selStart, u.selEnd, 'Write to selection'); } },
   { id: 'auto.match', title: 'Match: release latched automation', menu: 'Event', run: () => { if (!autoMatch()) toast('No latched moves to release'); } },
   { id: 'auto.preview', title: 'Automation preview', menu: 'Event', checked: () => !!getUI().autoPreview, run: () => setPreview(!getUI().autoPreview) },
   { id: 'auto.writePreview', title: 'Write previewed values', menu: 'Event', run: writePreview },

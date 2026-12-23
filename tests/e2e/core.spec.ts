@@ -19,3 +19,7 @@ test('64 stereo tracks stream without dropouts', async ({ page }) => {
   const st = await page.evaluate(async secs => { const n = 48000 * 30, x = new Float32Array(n).map(() => (Math.random() - 0.5) * 0.02), ms: any[] = []; for (let i = 0; i < 16; i++) ms.push(await daw.addMedia('n' + i, [x, x])); daw.edit('add', (s: any) => { for (let i = 0; i < 64; i++) { const t = daw.makeTrack('audio', 'T' + i); for (let k = 0; k * 30 < secs + 30; k++) t.playlists[0].clips.push(daw.makeClip({ mediaId: ms[(i + k) % 16].id, start: k * n, length: n })); s.tracks.unshift(t); } }); await daw.engine.play({ from: 0 }); await new Promise(r => setTimeout(r, secs * 1000)); const s = daw.engine.stats(), p = daw.engine.playhead(); daw.engine.stop(); return { ...s, p: p / 48000 }; }, secs);
   console.log(JSON.stringify(st)); expect(st.underruns).toBe(0); expect(st.p).toBeGreaterThan(secs * 0.8);
 });
+
+test('no shortcut is claimed by two commands', async ({ page }) => {
+  await page.goto('/'); const d = await page.evaluate(() => { const m: Record<string, string[]> = {}; for (const c of daw.commands()) for (const k of daw.keysFor(c)) (m[k] ??= []).push(c.id); return Object.entries(m).filter(x => x[1].length > 1).map(x => x.join(': ')); }); expect(d).toEqual([]);
+});
