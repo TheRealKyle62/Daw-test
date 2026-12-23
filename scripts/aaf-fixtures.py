@@ -67,4 +67,16 @@ def resolve(f):
     """Sample-rate edit units on the clips' masters, linked media, a clip whose level is a constant, two top-level sequences and one nested"""
     c = top(f, 'Resolve timeline'); tc(f, c, 24, 24, 86400); m = linked(f, 'dx.wav', 'file://localhost/C:/Media/dx.wav', 1, 441000, 44100); k = lambda a, n: f.create.SourceClip(a, n, m.mob_id, 1, 'sound')
     n = f.create.CompositionMob('Nest'); f.content.mobs.append(n); tl(n, 44100, seq(f, f.create.Filler('sound', 44100), k(22050, 44100), k(0, 44100))); tl(c, 24, seq(f, op(f, G, 24, [k(0, 24)], [const(f, AMP, 2)]), f.create.Filler('sound', 24), f.create.SourceClip(36, 24, n.mob_id, 1, 'sound')), 'Audio 1'); d = top(f, 'Second'); tc(f, d, 24, 24, 0); tl(d, 24, seq(f, k(0, 48)), 'Only')
-for n, g in (('premiere.aaf', premiere), ('avid.aaf', avid), ('resolve.aaf', resolve)): save(n, g)
+def cut(shots):
+    """Picture only, 25 fps from 01:00:00:00. Each shot: name, first source frame, length, dissolve in"""
+    def make(f):
+        c = top(f, 'Cut'); tc(f, c, 25, 25, 90000); v = c.create_picture_slot(25); ms = {}
+        x = f.create.OperationDef(AUID('0c3bea40-fc05-11d2-8a29-0050040ef7d2'), 'Video Dissolve', ''); f.dictionary.register_def(x); x['DataDefinition'].value = f.dictionary.lookup_datadef('picture'); x['NumberInputs'].value = 2; x['Bypass'].value = 0; x['IsTimeWarp'].value = False
+        for name, a, n, d in shots:
+            if name not in ms:
+                s = f.create.SourceMob(name + '.mov'); q = f.create.ImportDescriptor(); s.descriptor = q; f.content.mobs.append(s); z = s.create_timeline_slot(25); z.segment = f.create.SourceClip(length=5000, media_kind='picture'); m = ms[name] = f.create.MasterMob(name); f.content.mobs.append(m); z = m.create_timeline_slot(25); z.segment = s.create_source_clip(1, 0, 5000, 'picture')
+            if d: t = f.create.Transition(); t.media_kind = 'picture'; t.length = d; t['CutPoint'].value = d // 2; o = f.create.OperationGroup(f.dictionary.lookup_operationdef(x.auid), d, 'picture'); t['OperationGroup'].value = o; v.segment.components.append(t)
+            v.segment.components.append(f.create.SourceClip(a, n, ms[name].mob_id, 1, 'picture'))
+        v.segment.length = sum(x[2] - x[3] for x in shots)
+    return make
+for n, g in (('cut-old.aaf', cut([('Shot A', 0, 100, 0), ('Shot B', 50, 100, 0), ('Shot C', 10, 100, 0)])), ('cut-new.aaf', cut([('Shot B', 50, 110, 0), ('Shot A', 20, 60, 10)])), ('premiere.aaf', premiere), ('avid.aaf', avid), ('resolve.aaf', resolve)): save(n, g)
