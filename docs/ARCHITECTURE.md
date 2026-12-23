@@ -100,7 +100,8 @@ Drop-frame timecode skips labels 00 and 01 each minute, except every tenth minut
 
 - One engine instance runs the entire mixer in a single audio worklet
 - 128-sample blocks, 32-bit float tracks, 64-bit float summing
-- Blocks are split at automation points and clip edges, so changes land on the exact sample
+- Clips start, stop, loop and fade on the exact sample. Blocks are split where a loop wraps
+- Automation isn't sample-accurate. Volume, pan and mute are read every 32 samples (0.67 ms at 48 kHz) and ramped in a straight line between readings. Everything else (trim, sends, effect settings) is read once per block of up to 128 samples (2.7 ms), and effects smooth it further so it doesn't click. Lines are stored at exact sample positions, and a bounce uses the same steps as playback
 - Denormals and invalid numbers are caught at each insert. A broken plugin is muted and flagged
 
 ### Graph changes

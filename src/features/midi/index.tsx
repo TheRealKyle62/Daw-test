@@ -7,7 +7,7 @@ import { clipMenu, openPanel, registerPanel } from '../../ui/registry';
 import { ask } from '../../ui/controls';
 import { sessionEnd } from '../editing/ops';
 import * as edt from './edit'; import * as live from './live'; import * as ops from './ops';
-import { parseMidi, writeMidi } from './midifile'; import { deliver } from '../io/deliver';
+import { parseMidi, writeMidi } from './midifile'; import { badTempo } from './tempo'; import { deliver } from '../io/deliver';
 import { PianoRoll, rollPoint, rollView } from './PianoRoll';
 import { Devices, Events, Song, Steps, Tempo, Tools, doQuantise, newPattern } from './panels';
 import { Notation } from './Notation';
@@ -26,7 +26,7 @@ registerCommand(
   E('capture', 'Capture MIDI already played', () => live.retrospective(), ['Shift+Alt+R'], () => true),
   { id: 'midi.setup', title: 'MIDI devices and mapping', menu: 'Setup', run: () => openPanel('midi') },
   { id: 'midi.typing', title: 'Play notes with the computer keyboard', menu: 'Options', keys: ['Mod+Alt+Y'], checked: () => !!getUI().typing, run: () => { setUI({ typing: !getUI().typing }); if (getUI().typing && !live.liveTargets().length) toast('Select an instrument track to hear what you type'); } },
-  { id: 'midi.settempo', title: 'Set session tempo', menu: 'Event', run: async () => { const v = await ask('Set session tempo', 'Beats per minute', String(+getSession().tempo[0].bpm.toFixed(2))); if (v == null) return; const b = Number(v); if (!(b >= 5 && b <= 999)) throw new Error('enter a number from 5 to 999'); edit('Set tempo', s => ops.withTempo(s, d => { d.tempo = [{ tick: 0, bpm: b }]; })); } },
+  { id: 'midi.settempo', title: 'Set session tempo', menu: 'Event', run: async () => { const v = await ask('Set session tempo', 'Beats per minute', String(+getSession().tempo[0].bpm.toFixed(2))); if (v == null) return; const b = Number(v); if (badTempo(b)) { toast(badTempo(b), 'error'); return; } edit('Set tempo', s => ops.withTempo(s, d => { d.tempo = [{ tick: 0, bpm: b }]; })); } },
   { id: 'midi.import', title: 'Import MIDI file', menu: 'File', run: pickFile }, { id: 'midi.export', title: 'Export MIDI file', menu: 'File', run: () => deliver(new Blob([exportMidi() as any], { type: 'audio/midi' }), `${getSession().name.replace(/[^\p{L}\p{N} ._-]/gu, '')}.mid`) },
 );
 clipMenu.push('midi.piano', 'midi.quantise');

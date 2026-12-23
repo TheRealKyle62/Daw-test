@@ -16,7 +16,7 @@ export function suspendType(type: string, on = !suspended(type), ids?: string[])
 /** Makes a lane visible in the Edit window, creating it if needed */
 export function showLane(id: string, key: string) { edit('Show automation lane', s => { const t = s.tracks.find(x => x.id === id)!; t.auto[key] ??= { points: [] }; t.viewLane = key; if (t.height < 60) t.height = 84; }); }
 registerCommand(
-  ...MODES.map(([m, l]) => ({ id: `auto.mode.${m}`, title: `Automation mode: ${l}`, menu: 'Options', when: hasSel, run: () => forSel(`Automation ${l.toLowerCase()}`, t => { t.autoMode = m; }) })),
+  ...MODES.map(([m, l]) => ({ id: `auto.mode.${m}`, title: `Automation mode: ${l}`, menu: 'Options', when: hasSel, checked: () => hasSel() && getSession().tracks.every(t => !sel().includes(t.id) || t.autoMode === m), run: () => forSel(`Automation ${l.toLowerCase()}`, t => { t.autoMode = m; }) })),
   { id: 'auto.toStart', title: 'Write automation to start', menu: 'Event', run: () => writeRange(targets(), 0, Math.round(playhead()), 'Write to start') },
   { id: 'auto.toEnd', title: 'Write automation to end', menu: 'Event', run: () => writeRange(targets(), Math.round(playhead()), Infinity, 'Write to end') },
   { id: 'auto.toAll', title: 'Write automation to whole track', menu: 'Event', run: () => writeRange(targets(), 0, Infinity, 'Write to all') },

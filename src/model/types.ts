@@ -36,7 +36,7 @@ export interface Track {
   output: ID | null; input: ID | null; /** extra destinations besides `output` */ outs?: ID[]; /** manual delay in samples; negative plays earlier */ delay?: number; /** surround position, used when the output is wider than stereo */ sur?: Partial<Sur>; /** recording input: device channel index(es) */ recInput?: number[];
   auto: Record<string, Lane>; autoMode: AutoMode; vca?: ID; parent?: ID; hidden?: boolean; inactive?: boolean; pinned?: boolean;
   /** when frozen: media rendered through inserts, played instead of clips */ frozen?: { mediaId: ID; start: number };
-  timebase: 'samples' | 'ticks'; comments?: string; viewLane?: string; collapsed?: boolean; ext?: Record<string, unknown>;
+  timebase: 'samples' | 'ticks'; comments?: string; viewLane?: string; /** automation lanes shown under the track */ lanes?: string[]; collapsed?: boolean; ext?: Record<string, unknown>;
 }
 export interface Bus { id: ID; name: string; /** stereo when missing */ format?: Format; /** a headphone mix, see Monitoring */ cue?: boolean }
 export interface Media { id: ID; name: string; kind: 'audio' | 'video'; /** samples at session rate */ length: number; channels: number; sampleRate: number; origTimestamp?: number; file: string; hash?: string; meta?: Record<string, string>; video?: { width: number; height: number; fps: number; codec: string; durationSec: number } }
