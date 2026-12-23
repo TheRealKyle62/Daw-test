@@ -7,6 +7,7 @@ import { edit, findClip, getSession, getUI, setUI } from '../../model/store';
 import { clipsOf, type Clip, type ID, type Media, type Session, type Track } from '../../model/types';
 import { addMedia } from '../../storage/import';
 import { readPCM } from '../../storage/files';
+import { fxSpan, setClipRate } from '../../audio/clipfx';
 import { tc, untc, type TC } from './logic';
 import type { Loudness } from './loudness';
 import LoudWorker from './loudness.worker?worker';
@@ -14,7 +15,7 @@ export { uid };
 export const tcOf = (s: Session): TC => ({ rate: s.frameRate, sr: s.sampleRate, startFrame: s.startFrame }); export const showTc = (t: number) => tc(tcOf(getSession()), t); export const readTc = (t: string) => untc(tcOf(getSession()), t);
 export const selectedClips = () => getUI().selClips.map(id => findClip(getSession(), id)).filter((x): x is { track: Track; clip: Clip } => !!x && x.clip.kind === 'audio' && !!x.clip.mediaId);
 /** A clip exactly as heard before its track: gain, fades and loops included */
-export async function clipAudio(c: Clip, raw = false): Promise<Float32Array[]> { const m = getSession().media[c.mediaId!]; if (!m) throw new Error(`The audio for ${c.name} is missing`); const n = c.loopLen && c.loopLen < c.length ? c.loopLen : c.length, d = await readPCM(m.file, m.channels, c.offset, n); if (raw) return d; const L = new Float32Array(c.length), R = new Float32Array(c.length); renderClips([{ ...c, mute: false }], c.start, c.length, L, R, (_i, ch, o, k, dst, at) => { const x = d[ch]; for (let i = 0; i < k; i++) { const v = x[o - c.offset + i]; if (v !== undefined) dst[at + i] = v; } }, () => m.channels); return m.channels > 1 ? [L, R] : [L]; }
+export async function clipAudio(c: Clip, raw = false): Promise<Float32Array[]> { const m = getSession().media[c.mediaId!]; if (!m) throw new Error(`The audio for ${c.name} is missing`); const n = c.loopLen && c.loopLen < c.length ? c.loopLen : c.length, [r0, r1] = raw ? [c.offset, c.offset + n] : fxSpan(c, c.offset, c.offset + n), d = await readPCM(m.file, m.channels, r0, r1 - r0); if (raw) return d; setClipRate(getSession().sampleRate); const L = new Float32Array(c.length), R = new Float32Array(c.length); renderClips([{ ...c, mute: false }], c.start, c.length, L, R, (_i, ch, o, k, dst, at) => { const x = d[ch]; for (let i = 0; i < k; i++) { const v = x[o - r0 + i]; if (v !== undefined) dst[at + i] = v; } }, () => m.channels); return m.channels > 1 ? [L, R] : [L]; }
 export interface NewClip { media: Media; start: number; name?: string } /** Adds clips on a new track, below `after` when given. One undo step. */
 export function addTrack(label: string, name: string, items: NewClip[], p: Partial<Track> = {}, after?: ID) { const t = makeTrack('audio', name, { channels: items[0]?.media.channels === 1 ? 1 : 2, ...p }); t.playlists[0].clips = items.map(i => makeClip({ mediaId: i.media.id, name: i.name ?? i.media.name, start: Math.max(0, i.start), length: i.media.length })); edit(label, s => { const i = after ? s.tracks.findIndex(x => x.id === after) + 1 : 0; s.tracks.splice(i || Math.max(0, s.tracks.findIndex(x => x.type === 'master')), 0, t); }); return t; }
 export { addMedia };

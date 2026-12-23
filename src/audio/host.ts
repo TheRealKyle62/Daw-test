@@ -3,6 +3,8 @@ import { compileScript, type ScriptInst } from './scriptfx';
 import { SRC, T, reads, writes, type GFx, type GraphSpec, type GStrip } from './graph';
 export const BLOCK = 128;
 function sameEvents(a: Float64Array, b?: Float64Array) { if (!b || a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; }
+/** true when every note sounding at `pos` in the old events is still held in the new ones, so an edit elsewhere needn't cut it */
+export function stillHeld(a: Float64Array, b: Float64Array, pos: number) { const at = (e: Float64Array) => { const m = new Map<number, number[]>(); for (let i = 0; i < e.length && e[i] < pos; i += 4) { const ty = e[i + 1], p = e[i + 2]; if (ty === 1) (m.get(p) ?? m.set(p, []).get(p)!).push(e[i]); else if (ty === 0) m.get(p)?.shift(); } return m; }; const n = at(b); for (const [p, o] of at(a)) { const h = n.get(p) ?? []; if (o.length !== h.length || o.some((t, i) => t !== h[i])) return false; } return true; }
 /** fills L and R (n samples) for a streaming strip */
 export type FillInput = (g: GStrip, slot: number, L: Float32Array, R: Float32Array, n: number) => void;
 interface FxInst { h: number; type: number; params: number[]; ext: string; js?: number }
@@ -10,7 +12,7 @@ interface JsUnit { script?: ScriptInst; bridge?: number; params: number[] }
 const BRIDGE_LATENCY = 128;
 export class EngineHost {
   ex: any; private slots = new Map<string, number>(); private free: number[] = []; private prev = new Map<string, GStrip>(); fx = new Map<string, FxInst>(); graph: GraphSpec = { strips: [], order: [], buses: [] };
-  /** arrival latency per strip, and total to the main output */ latency = 0; stripLatency = new Map<string, number>(); busArrival: number[] = []; /** per strip: latency of its own effects, delay added to line it up, engine slot */ stripDelays: Record<string, [number, number, number]> = {}; private outArrival: number[] = []; private evPos = new Map<string, number>(); private lastEnd = -1; /** varispeed: notes don't fire */ skipEvents = false; private buf: ArrayBuffer | null = null; private inV: [Float32Array, Float32Array][] = []; private oV!: [Float32Array, Float32Array]; private mV!: Float32Array;
+  /** arrival latency per strip, and total to the main output */ latency = 0; stripLatency = new Map<string, number>(); busArrival: number[] = []; /** per strip: latency of its own effects, delay added to line it up, engine slot */ stripDelays: Record<string, [number, number, number]> = {}; private outArrival: number[] = []; private evPos = new Map<string, number>(); private lastEnd = -1; private playPos = -1; /** varispeed: notes don't fire */ skipEvents = false; private buf: ArrayBuffer | null = null; private inV: [Float32Array, Float32Array][] = []; private oV!: [Float32Array, Float32Array]; private mV!: Float32Array;
   /** sample data for effects, by key; see setFxData */ private data = new Map<string, { slot: number; pcm: Float32Array; ch: number }[]>();
   /** scripts and plugin bridges, by the id the engine gave them */ private js = new Map<number, JsUnit>(); /** set by the worklet: moves audio to and from a bridged plugin */ onBridge: ((slot: number, L: Float32Array, R: Float32Array, n: number) => void) | null = null; onBridgeParam: ((slot: number, i: number, v: number) => void) | null = null; onScriptError: ((insertId: string, msg: string) => void) | null = null;
   constructor(mod: WebAssembly.Module, public sr: number) { const f32 = (p: number, n: number) => new Float32Array(this.ex.memory.buffer, p, n);
@@ -42,7 +44,7 @@ export class EngineHost {
       for (let i = 0; i < 10; i++) { const f = s.fx[i]; ex.strip_fx(sl, i, f ? this.fx.get(f.id)!.h : 0, f ? +f.bypass : 0, f ? f.sc : -1); const d = s.sends[i]; ex.strip_send(sl, i, d ? d.bus : -1, d ? +d.pre : 0, d ? wLat[d.bus] - post.get(s.id)! : 0); if (d) { ex.strip_param(sl, T.send + i, d.level); ex.strip_param(sl, T.sendMute + i, +d.mute); ex.strip_param(sl, T.sendPan + i, d.pan); } }
       for (const k in s.params) if (!p || p.params[k] !== s.params[k]) ex.strip_param(sl, +k, s.params[k]);
       ex.lanes_clear(sl); for (const l of s.lanes) { const q = ex.xmalloc(l.data.length * 8); new Float64Array(ex.memory.buffer, q, l.data.length).set(l.data); ex.lane_add(sl, l.target, q, l.data.length / 3); ex.xmfree(q); }
-      if (p?.events && !sameEvents(p.events, s.events)) this.noteEvent(s.id, 4, 0, 0); this.prev.set(s.id, s); if (s.events !== p?.events) this.evPos.delete(s.id); }
+      if (p?.events && !sameEvents(p.events, s.events) && !(s.events && this.playPos >= 0 && stillHeld(p.events, s.events, this.playPos))) this.noteEvent(s.id, 4, 0, 0); this.prev.set(s.id, s); if (s.events !== p?.events) this.evPos.delete(s.id); }
     const q = ex.xmalloc(g.order.length * 4 + 4); new Int32Array(ex.memory.buffer, q, g.order.length).set(g.order.map(i => this.slots.get(i)!)); ex.order_set(q, g.order.length); ex.xmfree(q); this.graph = g; this.lastEnd = -1;
   }
   /** After process(), a strip's post-fader signal and how late it is. Used for stems and track bounce. */
@@ -52,11 +54,11 @@ export class EngineHost {
   /** live note to the first instrument on a strip. type: 0 off 1 on 2 cc 3 bend 4 all off */
   noteEvent(stripId: string, type: number, a: number, b: number, off = 0) { for (const f of this.prev.get(stripId)?.fx ?? []) if (f && f.type >= 100 && f.type < 150) { this.ex.fx_event(this.fx.get(f.id)!.h, type, a, b, off); return; } }
   allNotesOff() { for (const s of this.graph.strips) if (s.events) this.noteEvent(s.id, 4, 0, 0); }
-  reset() { this.ex.reset_all(); for (const u of this.js.values()) u.script?.reset(); this.lastEnd = -1; }
+  reset() { this.ex.reset_all(); for (const u of this.js.values()) u.script?.reset(); this.lastEnd = this.playPos = -1; }
   /** Renders up to 128 samples. Result is in the returned views until the next call. */
   process(pos: number, n: number, playing: boolean, fill: FillInput): [Float32Array, Float32Array] {
     this.views();
-    if (playing && !this.skipEvents) { const jump = pos !== this.lastEnd; for (const s of this.graph.strips) { const e = s.events; if (!e) continue; let i = this.evPos.get(s.id) ?? -1; if (jump || i < 0) { if (jump && this.lastEnd >= 0) this.noteEvent(s.id, 4, 0, 0); let a = 0, b = e.length / 4; while (a < b) { const m = (a + b) >> 1; if (e[m * 4] < pos) a = m + 1; else b = m; } i = a; } for (; i * 4 < e.length && e[i * 4] < pos + n; i++) this.noteEvent(s.id, e[i * 4 + 1], e[i * 4 + 2], e[i * 4 + 3], e[i * 4] - pos); this.evPos.set(s.id, i); } this.lastEnd = pos + n; }
+    if (playing && !this.skipEvents) { const jump = pos !== this.lastEnd; for (const s of this.graph.strips) { const e = s.events; if (!e) continue; let i = this.evPos.get(s.id) ?? -1; if (jump || i < 0) { if (jump && this.lastEnd >= 0) this.noteEvent(s.id, 4, 0, 0); let a = 0, b = e.length / 4; while (a < b) { const m = (a + b) >> 1; if (e[m * 4] < pos) a = m + 1; else b = m; } i = a; } for (; i * 4 < e.length && e[i * 4] < pos + n; i++) this.noteEvent(s.id, e[i * 4 + 1], e[i * 4 + 2], e[i * 4 + 3], e[i * 4] - pos); this.evPos.set(s.id, i); } this.lastEnd = this.playPos = pos + n; }
     for (const s of this.graph.strips) if (s.src === SRC.stream || s.monitor) { const sl = this.slots.get(s.id)!, [L, R] = this.inV[sl]; L.fill(0); R.fill(0); fill(s, sl, L, R, n); }
     this.ex.process(pos, n, +playing); this.views(); return this.oV;
   }

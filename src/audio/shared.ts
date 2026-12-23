@@ -20,7 +20,7 @@ export type ToWorklet =
 export type FromWorklet = { t: 'ready' } | { t: 'viz'; gr: Record<string, number>; viz: Record<string, Float32Array>; inputs: number[]; bad?: string } | { t: 'error'; msg: string } | { t: 'latency'; samples: number; buses: number[]; strips: Record<string, [own: number, added: number, slot: number]> } | { t: 'script'; id: string; msg: string } | { t: 'bparam'; p: number[][] };
 export interface StreamTrack { id: string; clips: import('../model/types').Clip[] }
 export type ToStream =
-  | { t: 'init'; ctrl: SharedArrayBuffer; rec: SharedArrayBuffer } | { t: 'tracks'; tracks: StreamTrack[]; media: Record<string, { file: string; channels: number; length: number }> }
+  | { t: 'init'; ctrl: SharedArrayBuffer; rec: SharedArrayBuffer } | { t: 'tracks'; sr: number; tracks: StreamTrack[]; media: Record<string, { file: string; channels: number; length: number }> }
   | { t: 'prepare'; gen: number; loop: LoopSpec } | { t: 'halt' }
   | { t: 'recStart'; files: { file: string; chans: number[] }[] } | { t: 'recStop' } | { t: 'closeFile'; file: string };
 export type FromStream = { t: 'rings'; rings: Record<string, { sab: SharedArrayBuffer; idx: number }> } | { t: 'prepared'; gen: number } | { t: 'recDone'; samples: number } | { t: 'closed'; file: string } | { t: 'error'; msg: string };

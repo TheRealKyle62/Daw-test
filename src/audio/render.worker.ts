@@ -1,12 +1,13 @@
 // Offline rendering with the same engine as playback.
 import { EngineHost } from './host';
 import { renderClips } from './clips';
+import { setClipRate } from './clipfx';
 import type { GraphSpec } from './graph';
 import type { StreamTrack } from './shared';
 import { dir } from '../storage/files';
 export interface RenderJob { id: number; mod: WebAssembly.Module; sr: number; graph: GraphSpec; tracks: StreamTrack[]; media: Record<string, { file: string; channels: number; length: number }>; start: number; end: number; /** [] = main output only. 'main', 'strip:ID' or 'bus:INDEX' */ taps: string[]; /** when set, tap i is streamed to files[i] as interleaved stereo f32 instead of returned */ files?: string[]; fxData: { id: string; slot: number; pcm: Float32Array; ch: number }[] }
 let cancelled = new Set<number>();
-onmessage = async e => { if (e.data.cancel) { cancelled.add(e.data.cancel); return; } const j = e.data as RenderJob; const hs: any[] = []; try {
+onmessage = async e => { if (e.data.cancel) { cancelled.add(e.data.cancel); return; } const j = e.data as RenderJob; const hs: any[] = []; setClipRate(j.sr); try {
   const host = new EngineHost(j.mod, j.sr); host.setGraph(j.graph); for (const d of j.fxData) host.setFxData(d.id, d.slot, d.pcm, d.ch); host.setGraph(j.graph);
   const H = new Map<string, any>(); const need = new Set<string>(); for (const t of j.tracks) for (const c of t.clips) if (c.mediaId && j.media[c.mediaId]) need.add(j.media[c.mediaId].file);
   for (const f of need) { const i = f.lastIndexOf('/'), h = await (await dir(f.slice(0, i), false)).getFileHandle(f.slice(i + 1)); let a; try { a = await (h as any).createSyncAccessHandle({ mode: 'read-only' }); } catch { const buf = new Float32Array(await (await h.getFile()).arrayBuffer()); a = { read: (v: Float32Array, o: { at: number }) => { const s = buf.subarray(o.at / 4, o.at / 4 + v.length); v.set(s); return s.length * 4; }, close() {} }; } H.set(f, a); hs.push(a); }
