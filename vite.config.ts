@@ -10,6 +10,8 @@ export default defineConfig({
   plugins: [react(), offlineList()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   cacheDir: process.env.PORT ? `node_modules/.vite-${process.env.PORT}` : undefined, server: { headers, ...(process.env.PORT ? { hmr: false } : {}) }, preview: { headers },
+  // Found up front, or the dev server can load two copies of Mediabunny and lose its registered encoders
+  optimizeDeps: { include: ['mediabunny', '@mediabunny/mp3-encoder', '@mediabunny/flac-encoder', '@mediabunny/aac-encoder', '@mediabunny/prores'] },
   worker: { format: 'es' }, build: { target: 'esnext', chunkSizeWarningLimit: 3000 },
   test: { include: ['tests/unit/**/*.test.ts'], testTimeout: 60000 },
 } as any);
