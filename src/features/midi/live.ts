@@ -19,7 +19,7 @@ const held = new Map<string, Set<ID>>(); export const activity = { last: '', at:
 /** One live event. late = seconds ago it really happened */
 export function input(type: number, a: number, b: number, late = 0, offset = 0) {
   if (type === 2 && learnCC(a, b)) return; activity.last = type === 1 ? `Note ${a}` : type === 2 ? `CC ${a}` : type === 3 ? 'Pitch bend' : 'Note off'; activity.at = performance.now();
-  void eng.startAudio(); const key = `${a}`; const ids = type === 0 || (type === 1 && b <= 0) ? held.get(key) ?? new Set<ID>() : new Set(liveTargets().map(soundTrack).filter(Boolean).map(t => t!.id)); for (const id of ids) eng.liveEvent(id, type === 1 && b <= 0 ? 0 : type, a, b); if (type === 1 && b > 0) held.set(key, ids); else if (type <= 1) held.delete(key);
+  void eng.startAudio().catch(() => {}); const key = `${a}`; const ids = type === 0 || (type === 1 && b <= 0) ? held.get(key) ?? new Set<ID>() : new Set(liveTargets().map(soundTrack).filter(Boolean).map(t => t!.id)); for (const id of ids) eng.liveEvent(id, type === 1 && b <= 0 ? 0 : type, a, b); if (type === 1 && b > 0) held.set(key, ids); else if (type <= 1) held.delete(key);
   const lv = type <= 1 ? new Set(getUI().midiLive ?? []) : null; if (lv) { if (type === 1 && b > 0) lv.add(a); else lv.delete(a); setUI({ midiLive: [...lv] }); }
   capture({ type: type === 1 && b <= 0 ? 0 : type, a, b }, late, offset); }
 /** Bend, pressure or timbre of one sounding note */

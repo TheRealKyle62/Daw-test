@@ -19,7 +19,7 @@ registerCommand(
   { id: 'transport.zero', title: 'Return to start', menu: 'Options', keys: ['Enter', 'NumpadEnter', 'Home'], run: () => { eng.locate(0); setUI({ selStart: 0, selEnd: 0, scroll: 0 }); } },
   { id: 'transport.rewind', title: 'Back one bar', menu: 'Options', keys: ['Numpad1'], run: () => jump(-1) },
   { id: 'transport.forward', title: 'Forward one bar', menu: 'Options', keys: ['Numpad2'], run: () => jump(1) },
-  { id: 'transport.loop', title: 'Loop playback', menu: 'Options', keys: ['Mod+Shift+L', 'Numpad4'], checked: () => getUI().loop, run: () => { setUI({ loop: !getUI().loop }); if (eng.isPlaying()) void eng.play({ from: eng.playhead() }); } },
+  { id: 'transport.loop', title: 'Loop playback', menu: 'Options', keys: ['Mod+Shift+L', 'Numpad4'], checked: () => getUI().loop, run: () => setUI({ loop: !getUI().loop }) },
   { id: 'transport.click', title: 'Click track', menu: 'Options', keys: ['Numpad7'], checked: () => getUI().click, run: () => setUI({ click: !getUI().click }) },
   { id: 'view.theme', title: 'Light theme', menu: 'View', checked: () => getUI().theme === 'light', run: () => setUI({ theme: getUI().theme === 'light' ? 'dark' : 'light' }) },
   { id: 'view.toggle', title: 'Switch between Edit and Mix', menu: 'Window', keys: ['Mod+Equal'], run: () => setUI({ view: getUI().view === 'mix' ? 'edit' : 'mix' }) },
