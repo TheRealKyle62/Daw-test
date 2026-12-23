@@ -5,7 +5,10 @@
 extern float SR;
 struct Fx {
   float gr=0;                 // gain reduction in dB (<=0) or any single meter value
+  void*pads=0;                // set by the mixer when parts of an instrument have their own outputs
   virtual ~Fx(){}
+  virtual void padOn(int k,bool on){}                                            // send part k to its own buffer from now on
+  virtual float* padBuf(int k){return 0;}                                        // that buffer after process(): MAXB left, then MAXB right
   virtual void param(int i,float v)=0;                                           // plain units, called at block rate
   virtual void process(float*L,float*R,const float*kL,const float*kR,int n)=0;   // in place; kL/kR = sidechain or null
   virtual int  latency(){return 0;}                                              // samples

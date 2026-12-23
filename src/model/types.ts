@@ -1,4 +1,5 @@
 // Session data. Plain JSON, treated as immutable: change it only through edit() in store.ts.
+import type { Fold, Format, PanLaw, Sur } from '../audio/surround';
 export type ID = string;
 export type TrackType = 'audio' | 'aux' | 'master' | 'vca' | 'folder' | 'midi' | 'instrument' | 'video';
 export type FadeShape = 'linear' | 'power' | 's' | 'exp' | 'log';
@@ -31,12 +32,12 @@ export interface Track {
   volume: number; pan: number; panR: number; width: number; trim: number; mute: boolean; solo: boolean; soloSafe?: boolean;
   inserts: (Insert | null)[]; sends: (Send | null)[];
   /** bus id. aux/master read from `input`, everything else is a bus id or null for none */
-  output: ID | null; input: ID | null; /** recording input: device channel index(es) */ recInput?: number[];
+  output: ID | null; input: ID | null; /** extra destinations besides `output` */ outs?: ID[]; /** manual delay in samples; negative plays earlier */ delay?: number; /** surround position, used when the output is wider than stereo */ sur?: Partial<Sur>; /** recording input: device channel index(es) */ recInput?: number[];
   auto: Record<string, Lane>; autoMode: AutoMode; vca?: ID; parent?: ID; hidden?: boolean; inactive?: boolean; pinned?: boolean;
   /** when frozen: media rendered through inserts, played instead of clips */ frozen?: { mediaId: ID; start: number };
   timebase: 'samples' | 'ticks'; comments?: string; viewLane?: string; collapsed?: boolean; ext?: Record<string, unknown>;
 }
-export interface Bus { id: ID; name: string }
+export interface Bus { id: ID; name: string; /** stereo when missing */ format?: Format; /** a headphone mix, see Monitoring */ cue?: boolean }
 export interface Media { id: ID; name: string; kind: 'audio' | 'video'; /** samples at session rate */ length: number; channels: number; sampleRate: number; origTimestamp?: number; file: string; hash?: string; meta?: Record<string, string>; video?: { width: number; height: number; fps: number; codec: string; durationSec: number } }
 export interface Marker { id: ID; num: number; name: string; t: number; color?: string; end?: number; trackId?: ID; ext?: Record<string, unknown> }
 export interface TempoPoint { tick: number; bpm: number; ramp?: boolean }
@@ -45,7 +46,7 @@ export interface Group { id: ID; name: string; tracks: ID[]; edit: boolean; mix:
 export interface Session {
   version: 1; id: ID; name: string; sampleRate: number; bitDepth: 16 | 24 | 32; frameRate: FrameRate; /** timecode label at sample 0, in frames */ startFrame: number;
   tracks: Track[]; media: Record<ID, Media>; buses: Bus[]; markers: Marker[]; groups: Group[];
-  tempo: TempoPoint[]; meter: MeterPoint[]; notes: string; created: number;
+  tempo: TempoPoint[]; meter: MeterPoint[]; notes: string; created: number; /** how far a centred sound drops, default 3 dB */ panLaw?: PanLaw; /** fold-down levels, see audio/surround.ts */ fold?: Partial<Fold>;
   /** feature data that isn't core: ADR cues, loudness targets, etc. */ ext: Record<string, any>;
 }
 export const PPQ = 960;

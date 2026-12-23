@@ -17,6 +17,8 @@ struct Sampler:Poly<ZVoice,32>{ Pcm s[128]; Zone z[128]; int nz=0; float P[24]={
       for(int i=0;i<m;i++){float g=vol.next()*expr;L[at+i]+=bl[i]*g;R[at+i]+=br[i]*g;} at+=m; } } };
 // Drum machine. Pads 0-15 answer to notes 36-51. A loaded sample replaces the synthesised sound.
 struct Drums:Inst{ struct Pad{ bool on=false; float t=0,p=0,p2=0,vel=0,e=1,gain=1; double sp=0; Biquad a,b,c; float ph[6]={}; float kill=0,out=0; int fresh=0; float nl=0; }; enum{NV=32}; struct Vc:Pad{int pad=-1;u32 age=0;}; Vc v[NV]; u32 clk=0; Pcm s[16]; float P[100]={}; Rng rng; Smooth vol; Drums(){vol.time(10);}
+  float*po[16]={},*pf[16]={}; const float*base=0; ~Drums(){for(float*p:pf)xfree(p);} void padOn(int k,bool on)override{ if(on&&!pf[k])pf[k]=arr<float>(2*MAXB); po[k]=on?pf[k]:0; } float* padBuf(int k)override{return po[k];} // pads with their own output
+  void process(float*L,float*R,const float*a,const float*b,int n)override{ if(pads)for(float*p:po)if(p)memset(p,0,2*MAXB*4); base=L; Inst::process(L,R,a,b,n); }
   void param(int i,float x)override{ if(i<0||i>=100)return; P[i]=x; if(i==80)vol.set(db2lin(x)); }
   void data(int k,const float*p,int len,int ch)override{ if(k<0||k>15)return; for(auto&x:v)if(x.pad==k)x.on=false; s[k].set(p,len,ch); }
   void bp(Biquad&b,double f,double q){double w=2*PI*tmin(f,SR*.45)/SR,a=dsin(w)/(2*q);b.set(a,0,-a,1+a,-2*dcos(w),1-a);b.clear();} void hp(Biquad&b,double f){double w=2*PI*tmin(f,SR*.45)/SR,a=dsin(w)/1.414,c=dcos(w);b.set((1+c)/2,-(1+c),(1+c)/2,1+a,-2*c,1-a);b.clear();}
@@ -25,7 +27,7 @@ struct Drums:Inst{ struct Pad{ bool on=false; float t=0,p=0,p2=0,vel=0,e=1,gain=
   void off(int)override{} void pedalUp()override{} void allOff()override{} void reset()override{for(auto&x:v)x.on=false;nq=0;}
   INL float metal(Vc&x,float tn){ static const float fr[6]={205.3f,304.4f,369.6f,522.7f,540.f,800.f}; float y=0; for(int i=0;i<6;i++){x.ph[i]+=fr[i]*tn*2.02f/SR;if(x.ph[i]>=1)x.ph[i]-=1;y+=fsin1(x.ph[i]+.35f*fsin1(x.ph[(i+1)%6]*3));} return y*.25f; }
   void render(float*L,float*R,int n)override{ float dr=1+pct(P[81])*8,dn=1/fsqrt(dr); static float tl[MAXB],tr[MAXB]; memset(tl,0,n*4);memset(tr,0,n*4);
-    for(auto&x:v){ if(!x.on)continue; int k=x.pad; float g=db2lin(P[k*5]),tn=fexp2(P[k*5+1]/12),dc=.1f+pct(P[k*5+2])*1.8f,tone=pct(P[k*5+4]); PanG pg=panG(P[k*5+3]*.01f); const float dt=1/SR; auto D=[&](float t60){return fexp2(-9.97f*x.t/(t60*dc));};
+    for(auto&x:v){ if(!x.on)continue; int k=x.pad; float g=db2lin(P[k*5]),tn=fexp2(P[k*5+1]/12),dc=.1f+pct(P[k*5+2])*1.8f,tone=pct(P[k*5+4]); PanG pg=panG(P[k*5+3]*.01f); const float dt=1/SR; auto D=[&](float t60){return fexp2(-9.97f*x.t/(t60*dc));}; float*ol=tl,*orr=tr; if(po[k]){ol=po[k]+(L-base);orr=ol+MAXB;}
       for(int i=0;i<n;i++){ float a=0,b=0; bool st=false; float t=x.t; if(s[k].n){ a=rdP(s[k],x.sp,0);b=s[k].ch>1?rdP(s[k],x.sp,1):a;st=true; float e=P[k*5+2]>=50?1:fexp2(-9.97f*x.t/tmax(.01f,s[k].n/SR*pct(P[k*5+2])*2));a*=e;b*=e; x.sp+=tn; if(x.sp>=s[k].n-1)x.on=false; else if(x.sp>s[k].n-100&&!x.kill)x.kill=.01f; }
         else { float nz=rng.bi(); switch(k){
           case 0:{float f=(48+190*fexp2(-t*70)+320*fexp2(-t*320)*tone)*tn;x.p+=f*dt;a=fsin1(x.p)*D(.55f)*1.15f+nz*.25f*tone*fexp2(-t*500);a=ftanh(a*1.3f)*.95f;break;}
@@ -40,8 +42,9 @@ struct Drums:Inst{ struct Pad{ bool on=false; float t=0,p=0,p2=0,vel=0,e=1,gain=
           case 13:a=x.b.run(x.a.run(metal(x,tn*1.31f)*.5f+nz*.9f))*(.35f*fexp2(-t*20)+D(1.9f))*1.3f;break;
           case 15:x.p+=3150*tn*dt;x.p2+=4710*tn*dt;a=x.b.run(x.a.run(metal(x,tn*1.5f)*.9f+nz*.2f))*D(1.6f)+(fsin1(x.p)+fsin1(x.p2)*.6f)*.09f*D(.7f);break; }
           float at=t*SR; if(at<24)a*=at/24; b=a; }
-        x.t+=dt; if(x.kill>0){x.e-=x.kill;if(x.e<=0){x.on=false;break;}} if(!st&&x.t>.02f){float q=fabs_(a);x.nl+=(q-x.nl)*.0005f;if(x.t>.1f&&x.nl<1e-5f){x.on=false;}} float w=g*x.vel*x.e; tl[i]+=a*w*pg.l;tr[i]+=b*w*pg.r; } }
-    for(int i=0;i<n;i++){float a=tl[i]*.7f,b=tr[i]*.7f;if(dr>1.001f){a=ftanh(a*dr)*dn;b=ftanh(b*dr)*dn;}float g=vol.next();L[i]+=a*g;R[i]+=b*g;} } };
+        x.t+=dt; if(x.kill>0){x.e-=x.kill;if(x.e<=0){x.on=false;break;}} if(!st&&x.t>.02f){float q=fabs_(a);x.nl+=(q-x.nl)*.0005f;if(x.t>.1f&&x.nl<1e-5f){x.on=false;}} float w=g*x.vel*x.e; ol[i]+=a*w*pg.l;orr[i]+=b*w*pg.r; } }
+    for(int i=0;i<n;i++){float a=tl[i]*.7f,b=tr[i]*.7f;if(dr>1.001f){a=ftanh(a*dr)*dn;b=ftanh(b*dr)*dn;}float g=vol.next();L[i]+=a*g;R[i]+=b*g;gv[i]=g;}
+    if(pads)for(float*p:po)if(p)for(int c=0;c<2;c++){float*o=p+(L-base)+c*MAXB;for(int i=0;i<n;i++){float a=o[i]*.7f;if(dr>1.001f)a=ftanh(a*dr)*dn;o[i]=a*gv[i];}} } float gv[MAXB]; };
 // Granular player. data(0) = source sound.
 struct GVoice:VoiceBase{ float next=0,scan=0,pe=0; };
 struct Grain{ bool on=false; double p=0,r=1; float t=0,dt=0,l=0,rr=0; GVoice*v=0; };
