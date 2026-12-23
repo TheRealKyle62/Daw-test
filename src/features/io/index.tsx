@@ -4,6 +4,7 @@ import { registerPanel } from '../../ui/registry';
 import { openPanel, togglePanel } from '../../ui/registry';
 import { BouncePanel, showBounce, sources } from './BounceDialog';
 import { StoragePanel, backupsDialog, importDataDialog, pickFiles, relinkDialog, saveAsDialog, setupDialog } from './dialogs';
+import { aafExportDialog, aafImport } from './aafdialogs'; import * as aaf from './aafsession';
 import * as bounce from './bounce'; import * as ex from './exchange'; import * as loud from './loudness'; import * as wav from './wav'; import * as zip from './zip';
 registerPanel({ id: 'bounce', title: 'Bounces', component: BouncePanel, dock: 'right' }, { id: 'storage', title: 'Storage', component: StoragePanel, dock: 'right' });
 const picker = () => 'showDirectoryPicker' in window, dl = (t: string, n: string) => bounce.download(new Blob([t], { type: 'text/plain' }), n);
@@ -20,6 +21,8 @@ registerCommand(
   { id: 'file.openFolder', title: 'Open from a folder', menu: 'File', when: picker, run: async () => { let d; try { d = await (window as any).showDirectoryPicker(); } catch { return; } await ex.openFolder(d); } },
   { id: 'file.importSession', title: 'Import tracks from another session', menu: 'File', keys: ['Mod+Alt+Shift+I'], run: importDataDialog },
   { id: 'file.importEdl', title: 'Import an EDL', menu: 'File', run: async () => { const [f] = await pickFiles('.edl,.txt'); if (!f) return; const r = ex.applyEDL(await f.text(), f.name.replace(/\.[^.]+$/, '')); toast(`${r.clips} edits placed as clips, ${r.markers} as markers`); } },
+  { id: 'file.importAaf', title: 'Import an AAF', menu: 'File', run: (f?: File) => aafImport(f instanceof File ? f : undefined) },
+  { id: 'file.exportAaf', title: 'Export as AAF', menu: 'File', run: aafExportDialog },
   { id: 'file.importDawproject', title: 'Import a DAWproject', menu: 'File', run: async () => { const [f] = await pickFiles('.dawproject'); if (!f) return; const r = await ex.importDawproject(f); toast(`Added ${r.tracks} tracks.${r.notes.length ? ` ${r.notes.join('. ')}.` : ''}`); } },
   { id: 'file.exportDawproject', title: 'Export as DAWproject', menu: 'File', run: async () => { const r = await ex.dawprojectFile(); bounce.download(r.file, r.file.name); if (r.notes.length) toast(`Exported. ${r.notes.slice(0, 3).join('. ')}.`); } },
   { id: 'file.report', title: 'Export session info as text', menu: 'File', run: () => dl(ex.sessionReport(), `${bounce.safeName(getSession().name)} info.txt`) },
@@ -28,4 +31,4 @@ registerCommand(
   { id: 'setup.storage', title: 'Storage', menu: 'Setup', run: () => togglePanel('storage') },
   { id: 'window.bounces', title: 'Show bounces', menu: 'File', hidden: true, run: () => openPanel('bounce') },
 );
-setTimeout(() => { if ((window as any).daw) (window as any).daw.io = { ...bounce, ...ex, ...loud, wav, zip }; });
+setTimeout(() => { if ((window as any).daw) (window as any).daw.io = { ...bounce, ...ex, ...loud, wav, zip, aaf }; });
