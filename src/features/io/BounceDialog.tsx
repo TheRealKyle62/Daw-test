@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { stop } from '../../audio/engine';
 import { getSession, getUI, setUI, toast } from '../../model/store';
 import { formatTime, parseTime } from '../../model/time';
 import { Modal, openDialog } from '../../ui/controls';
