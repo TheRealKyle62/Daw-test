@@ -19,7 +19,7 @@ const target = (): Clip | null => { const s = getSession(); return selectedVideo
 async function importFile(arg: any) { const o = arg instanceof Blob ? { file: arg as File } : arg; if (!o?.file) return importPicked(); const p = await probe(o.file); const w = !o.pull && !o.useRate ? mismatch(p.fps, getSession()) : null; const r = await place(p, { at: o.at ?? (has() ? getUI().selStart : 0), ...o }); if (w) toast(w); openPanel(getUI().panels.includes('video-docked') ? 'video-docked' : 'video'); return r; }
 async function importPicked() { const f = await pickFile(); if (f) await importWithDialog(f); }
 registerCommand(
-  { id: 'video.import', title: 'Import video', menu: 'File', keys: ['Mod+Alt+Shift+I'], run: importPicked },
+  { id: 'video.import', title: 'Import video', menu: 'File', run: importPicked },
   { id: 'video.importFile', title: 'Import video file', hidden: true, run: async a => { await importFile(a); } },
   { id: 'video.drop', title: 'Import dropped video', hidden: true, run: async a => { if (a instanceof Blob) await importWithDialog(a as File); else await importWithDialog(a.file, a.at, a.trackId); } },
   { id: 'video.export', title: 'Export video with the new mix', menu: 'File', when: has, run: exportDialog },
