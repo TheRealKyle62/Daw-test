@@ -106,6 +106,12 @@ Drop-frame timecode skips labels 00 and 01 each minute, except every tenth minut
 - Every position or number passed into the engine from outside is checked against its limits, and a fault stops the sound with a message instead of taking the page down
 - A session can hold 320 mixer strips, 160 buses, 4,000 effects and 256 streamed tracks. An edit that would go past that is refused with the reason
 
+### Starting and looping
+
+- Playback counts as started only once the audio thread has answered. Every step before that has a time limit and can be cancelled (`audio/wait.ts`)
+- A loop change while playing is given to the streaming worker, the audio thread and the playhead with the same future sample number, about 0.2 s ahead, so it takes over without a gap
+- `model/selection.ts` holds the one rule for a valid selection. The store applies it after every session or selection change
+
 ### Graph changes
 
 1. The main thread turns the session into a flat, ordered list of operations.

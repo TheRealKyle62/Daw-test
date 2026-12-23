@@ -31,6 +31,6 @@ test('TrackPunch arms one track mid-pass; destructive replaces the file', async 
 });
 test('a take survives the page being killed', async ({ page, context }) => {
   await boot(page); await page.evaluate(async () => { const t = daw.makeTrack('audio', 'Vox', { channels: 1 }); daw.edit('t', (s: any) => { s.tracks.unshift(t); }); await daw.saveSession(); daw.setUI({ armed: { [t.id]: true } }); await daw.runCommand('transport.record'); await daw.wait(3000); });
-  const p2 = await context.newPage(); await page.close({ runBeforeUnload: false }); /* no stop, no save: the renderer is simply destroyed */ await p2.goto('/'); await p2.getByRole('button', { name: 'Untitled', exact: true }).click(); await expect(p2.getByText(/Recovered a recording/)).toBeVisible();
+  const p2 = await context.newPage(); await page.close({ runBeforeUnload: false }); /* no stop, no save: the renderer is simply destroyed */ await p2.goto('/?home'); await p2.getByRole('button', { name: 'Untitled', exact: true }).click(); await expect(p2.getByText(/Recovered a recording/)).toBeVisible();
   const c = await p2.evaluate(() => daw.getSession().tracks[0].playlists[0].clips.map((c: any) => [c.name, c.length])); console.log(JSON.stringify(c)); expect(c.length).toBe(1); expect(c[0][1]).toBeGreaterThan(48000 * 1.9);
 });
