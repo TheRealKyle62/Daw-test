@@ -1,14 +1,16 @@
 import { defaults, fxDef } from '../../fx/registry';
 import { uid } from '../../model/factory';
-import { edit, getUI, setUI, trackOf } from '../../model/store';
+import { edit, getUI, setUI, toast, trackOf } from '../../model/store';
 import type { ID } from '../../model/types';
 type Ref = { trackId: ID; insertId: ID };
 export function openFx(trackId: ID, insertId: ID) { const l = ((getUI().openFx ?? []) as Ref[]).filter(x => x.insertId !== insertId); setUI({ openFx: [...l, { trackId, insertId }] }); }
 export const closeFx = (insertId: ID) => setUI({ openFx: ((getUI().openFx ?? []) as Ref[]).filter(x => x.insertId !== insertId) });
 export function openSend(trackId: ID, index: number) { const l = ((getUI().openSends ?? []) as { trackId: ID; index: number }[]).filter(x => x.trackId !== trackId || x.index !== index); setUI({ openSends: [...l, { trackId, index }] }); }
 export const closeSend = (trackId: ID, index: number) => setUI({ openSends: (getUI().openSends ?? []).filter((x: any) => x.trackId !== trackId || x.index !== index) });
+/** Web plugins need a warning up front: an offline bounce can't run them */
+export const liveNote = (fx: string) => { if (fx.startsWith('wam:')) toast(`${fxDef(fx)?.name ?? 'This plugin'} only runs live. To keep it in a bounce, bounce in real time`); };
 /** Adds an effect to a slot and opens its window. Returns the insert id. */
-export function addInsert(trackId: ID, slot: number, fx: string, open = true): ID { const id = uid(); edit(`Insert ${fxDef(fx)?.name ?? fx}`, s => { const t = trackOf(s, trackId)!; const old = t.inserts[slot]; if (old) for (const k in t.auto) if (k.startsWith(`fx.${old.id}.`)) delete t.auto[k]; t.inserts[slot] = { id, fx, params: defaults(fx), bypass: false }; }); if (open) openFx(trackId, id); return id; }
+export function addInsert(trackId: ID, slot: number, fx: string, open = true): ID { const id = uid(), ext = fxDef(fx)?.init?.(); edit(`Insert ${fxDef(fx)?.name ?? fx}`, s => { const t = trackOf(s, trackId)!; const old = t.inserts[slot]; if (old) for (const k in t.auto) if (k.startsWith(`fx.${old.id}.`)) delete t.auto[k]; t.inserts[slot] = { id, fx, params: defaults(fx), bypass: false, ...(ext && { ext }) }; }); if (open) openFx(trackId, id); liveNote(fx); return id; }
 export function removeInsert(trackId: ID, slot: number) { edit('Remove insert', s => { const t = trackOf(s, trackId)!, old = t.inserts[slot]; if (old) for (const k in t.auto) if (k.startsWith(`fx.${old.id}.`)) delete t.auto[k]; t.inserts[slot] = null; }); }
 /** Drag and drop between slots. Moving keeps the plugin's automation; swapping happens if the target is occupied on the same track. */
 export function moveInsert(from: { trackId: ID; slot: number }, to: { trackId: ID; slot: number }, copy: boolean) { if (from.trackId === to.trackId && from.slot === to.slot) return; edit(copy ? 'Copy insert' : 'Move insert', s => { const a = trackOf(s, from.trackId)!, b = trackOf(s, to.trackId)!, x = a.inserts[from.slot], y = b.inserts[to.slot]; if (!x) return; const id = copy ? uid() : x.id, lanes = Object.entries(a.auto).filter(([k]) => k.startsWith(`fx.${x.id}.`)); if (a === b && !copy) { b.inserts[to.slot] = x; a.inserts[from.slot] = y; return; } if (y) for (const k in b.auto) if (k.startsWith(`fx.${y.id}.`)) delete b.auto[k]; for (const [k, v] of lanes) { b.auto[`fx.${id}.${k.split('.')[2]}`] = copy ? JSON.parse(JSON.stringify(v)) : v; if (!copy) delete a.auto[k]; } b.inserts[to.slot] = { ...(copy ? JSON.parse(JSON.stringify(x)) : x), id }; if (!copy) a.inserts[from.slot] = null; }); if (!copy && from.trackId !== to.trackId) setUI({ openFx: (getUI().openFx ?? []).filter((r: Ref) => r.trackId !== from.trackId) }); }
