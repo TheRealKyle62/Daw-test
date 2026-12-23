@@ -54,3 +54,5 @@ it('thousands of random edits undo back to the exact start, with valid clips thr
   const end = JSON.stringify(getSession()); let h = 0; while (history().past.length) { undo(); h++; } expect(steps).toBe(400); expect(h).toBeGreaterThan(200); expect(JSON.stringify(getSession())).toBe(before); while (history().future.length) redo(); expect(JSON.stringify(getSession())).toBe(end);
 });
 void uid;
+
+it('a sliver shorter than the minimum never grows into its neighbour', () => { const s = makeSession(), m = { id: 'm', name: 'm', kind: 'audio' as const, length: 1000, channels: 1, sampleRate: 48000, file: '' }; s.media.m = m; const c = makeClip({ mediaId: 'm', start: 100, offset: 50, length: 5 }); expect(O.trimEnd(s, c, 103).length).toBe(5); expect(O.trimStart(s, c, 103).length).toBe(5); });

@@ -1,6 +1,6 @@
 // A short piece built entirely from code, so it needs no downloads and has no licence.
 import { makeClip, makeSession, makeTrack, TRACK_COLORS as C, uid } from '../../model/factory';
-import { edit, setUI } from '../../model/store';
+import { edit, getSession, getUI, loadSession, setUI } from '../../model/store';
 import { newSession, saveSession } from '../../storage/session';
 import { addMedia } from '../../storage/import';
 import { defaults, fxDef } from '../../fx/registry';
@@ -26,5 +26,5 @@ export async function makeDemo() {
   if (!t[6].inserts[0]) { t[3].sends = Array(10).fill(null); t[4].sends = Array(10).fill(null); t.pop(); }
   // With instruments available, the last section gains a real MIDI part to open in the piano roll
   const inst = ['subsynth', 'subtractive', 'synth', 'fm'].find(x => fxDef(x)); if (inst) { const it = makeTrack('instrument', 'Arp', { color: C[6], volume: -14, sends: t[4].sends.map(s => s && { ...s, id: uid() }) }); it.inserts[0] = { id: uid(), fx: inst, params: defaults(inst), bypass: false }; const notes: Note[] = []; for (let b = 0; b < 4; b++) for (let i = 0; i < 16; i++) notes.push({ id: uid(), t: b * 3840 + i * 240, d: 180, p: CH[b][[0, 2, 1, 3][i % 4]] + (i % 8 > 3 ? 12 : 0), v: i % 4 ? 70 : 100 }); it.playlists[0].clips = [makeClip({ kind: 'midi', name: 'Arp', start: BAR * 12, length: BAR * 4, notes })]; t.splice(5, 0, it); }
-  edit('Demo session', s => { s.tracks.unshift(...t); s.markers = [[0, 'Intro'], [4, 'Beat in'], [8, 'Bells'], [12, 'Full']].map(([b, n], i) => ({ id: uid(), num: i + 1, name: n as string, t: (b as number) * BAR, color: C[i] })); }); setUI({ zoom: Math.round((BAR * 17) / (innerWidth * 0.68)), scroll: 0 }); await saveSession();
+  edit('Demo session', s => { s.tracks.unshift(...t); s.markers = [[0, 'Intro'], [4, 'Beat in'], [8, 'Bells'], [12, 'Full']].map(([b, n], i) => ({ id: uid(), num: i + 1, name: n as string, t: (b as number) * BAR, color: C[i] })); }); setUI({ zoom: Math.round((BAR * 17) / (innerWidth * 0.68)), scroll: 0 }); { const z = getUI().zoom; loadSession(getSession()); /* undo starts from the finished demo */ setUI({ zoom: z }); } await saveSession();
 }
