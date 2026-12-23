@@ -1,0 +1,10 @@
+// Copies WAV and AIFF audio into private storage a piece at a time, converting the rate on the way.
+import { Resampler } from '../features/io/wav';
+import { dir, interleave } from './files';
+import { RatioResampler, decodePcm, type PcmInfo } from './pcm';
+export interface ImportJob { id: number; file: Blob; info: PcmInfo; /** session rate */ rate: number; /** output files, and which channels go in each */ out: { path: string; ch: number[] }[]; from?: number; frames?: number }
+self.onmessage = async (e: MessageEvent<ImportJob>) => { const { id, file, info: h, rate, out, from = 0, frames = h.frames } = e.data, open: any[] = []; try {
+  for (const o of out) { const i = o.path.lastIndexOf('/'), a = await (await (await dir(o.path.slice(0, i))).getFileHandle(o.path.slice(i + 1), { create: true }) as any).createSyncAccessHandle(); a.truncate(0); open.push(a); }
+  const fb = h.channels * h.bytes, step = Math.max(1024, Math.floor((4 << 20) / fb)), pos = out.map(() => 0), rs = h.sampleRate === rate ? null : Array.from({ length: h.channels }, () => RatioResampler.make(h.sampleRate, rate, h.frames) ?? new Resampler(h.sampleRate, rate)); let length = 0; const total = Math.min(frames, h.frames - from);
+  for (let p = 0; p < total; p += step) { const n = Math.min(step, total - p), last = p + n >= total, s = h.at + (from + p) * fb; let ch = decodePcm(await file.slice(s, s + n * fb).arrayBuffer(), h, n); if (rs) ch = ch.map((x, c) => rs[c].push(x, last)); length += ch[0].length; out.forEach((o, k) => { const x = interleave(o.ch.map(c => ch[c])), w = open[k].write(x, { at: pos[k] }); if (w !== x.byteLength) throw new Error('storage is full'); pos[k] += w; }); self.postMessage({ id, p: (p + n) / total }); }
+  for (const a of open) { a.flush(); a.close(); } self.postMessage({ id, length }); } catch (x) { for (const a of open) try { a.close(); } catch { /* closed */ } const m = (x as Error).name === 'QuotaExceededError' ? 'There is not enough storage for this file' : (x as Error).message; self.postMessage({ id, err: m }); } };
