@@ -46,6 +46,8 @@ struct FFT{int n=0,lg=0;Buf<float>c,s;Buf<int>rv;
       for(int j=0;j<m;j++){float x=d[j]*C[j]-e[j]*S[j],y=d[j]*S[j]+e[j]*C[j];d[j]=a[j]-x;e[j]=b[j]-y;a[j]+=x;b[j]+=y;}}}}
   void inv(float*re,float*im)const{run(im,re);} // unscaled
 };
+// longer analysis windows at high rates, so low notes are resolved as well as they are at 48 kHz
+INL int rateMul(){return SR>130000?4:SR>60000?2:1;}
 static FFT* fftTab[16]; static FFT& fftOf(int n){int l=0;while((1<<l)<n)l++;if(!fftTab[l]){fftTab[l]=new FFT();fftTab[l]->init(1<<l);}return*fftTab[l];}
 INL float hann(int i,int n){return .5f-.5f*(float)dcos(2*PI*i/n);}
 // ---- oversampling: cascaded linear-phase half-band filters, whole-sample latency

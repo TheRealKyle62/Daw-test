@@ -13,8 +13,8 @@ struct Eq:Fx{struct B{bool on=0;int type=0,dt=-1;Ctl f,g,q;Biquad c[2];float w=0
       if(t==0){for(auto&x:b)if(x.on)x.w=1;if(hp.on)hp.w=1;if(lp.on)lp.w=1;} run(hp.c[0],hp.c[1],hp.on,hp.w);for(auto&x:b)run(x.c[0],x.c[1],x.on,x.w);run(lp.c[0],lp.c[1],lp.on,lp.w);for(int j=i;j<i+m;j++){float g=o.next();L[j]*=g;R[j]*=g;z.push((L[j]+R[j])*.5f);}i+=m;t+=m;if(t>0x3fffffff)t=CTL;}}
   float*viz(int*n)override{a.calc(vz);z.calc(vz+240);*n=480;return vz;}};
 // FIR from an arbitrary magnitude curve. Shared by linear phase EQ and EQ match.
-struct FirEq:Fx{Conv c[2];int cur=0,N=4096,dN=0;bool dirty=true;int since=1<<20,xf=0;Buf<float>re,im,ir;float ol[MAXB],orr[MAXB];SpecTap z;Smooth o;float vz[240];int t=0;enum{XF=1024};
-  FirEq(){o.time(20);re.init(8192);im.init(8192);ir.init(8192);} virtual void curve(float*,int){} // amplitude per bin 0..half
+struct FirEq:Fx{const int rm=rateMul();Conv c[2];int cur=0,N=4096*rm,dN=0;bool dirty=true;int since=1<<20,xf=0;Buf<float>re,im,ir;float ol[MAXB],orr[MAXB];SpecTap z;Smooth o;float vz[240];int t=0;enum{XF=1024};
+  FirEq(){o.time(20);re.init(8192*rm);im.init(8192*rm);ir.init(8192*rm);} virtual void curve(float*,int){} // amplitude per bin 0..half
   int latency()override{return N/2+Conv::B;}
   void build(Conv&k){curve(re.p,N/2);memset(im.p,0,N*4);for(int i=1;i<N/2;i++)re[N-i]=re[i];fftOf(N).run(re.p,im.p);float s=1.f/N;for(int i=0;i<N;i++){int d=(i+N/2)&(N-1);double u=(i-N/2)/(N/2.0);float w=(float)(bessi0(5*dsqrt(tmax(0.0,1-u*u)))/27.239871823604442);ir[i]=re[d]*s*w;}k.load(ir.p,ir.p,N);dN=N;}
   void reset()override{c[0].clear();c[1].clear();}
@@ -23,7 +23,7 @@ struct FirEq:Fx{Conv c[2];int cur=0,N=4096,dN=0;bool dirty=true;int since=1<<20,
   float*viz(int*n)override{z.calc(vz);*n=240;return vz;}};
 // same layout as Eq, 47 = resolution
 struct LinEq:FirEq{struct B{bool on=0;int t=0;double f=1000,g=0,q=1;}b[8];bool ho=0,lo=0;double hf=30,lf=18000;int hs=2,ls=2;
-  void param(int i,float v)override{if(i==46){o.set(db2lin(v));return;}if(i==47){N=v>.5f?8192:4096;dirty=true;since=1<<20;return;}dirty=true;if(i<40){B&x=b[i/5];switch(i%5){case 0:x.on=v>.5f;break;case 1:x.t=(int)(v+.5f);break;case 2:x.f=v;break;case 3:x.g=v;break;case 4:x.q=tmax(v,.05f);}}else switch(i){case 40:ho=v>.5f;break;case 41:hf=v;break;case 42:hs=ORD[clampv((int)(v+.5f),0,5)];break;case 43:lo=v>.5f;break;case 44:lf=v;break;case 45:ls=ORD[clampv((int)(v+.5f),0,5)];}}
+  void param(int i,float v)override{if(i==46){o.set(db2lin(v));return;}if(i==47){N=(v>.5f?8192:4096)*rm;dirty=true;since=1<<20;return;}dirty=true;if(i<40){B&x=b[i/5];switch(i%5){case 0:x.on=v>.5f;break;case 1:x.t=(int)(v+.5f);break;case 2:x.f=v;break;case 3:x.g=v;break;case 4:x.q=tmax(v,.05f);}}else switch(i){case 40:ho=v>.5f;break;case 41:hf=v;break;case 42:hs=ORD[clampv((int)(v+.5f),0,5)];break;case 43:lo=v>.5f;break;case 44:lf=v;break;case 45:ls=ORD[clampv((int)(v+.5f),0,5)];}}
   void curve(float*m,int H)override{for(int i=0;i<=H;i++)m[i]=1;for(auto&x:b){if(!x.on)continue;Ana h=anaOf(x.t,x.g,x.q);for(int i=0;i<=H;i++)m[i]*=(float)anaMag2(h,i*(double)SR/(2*H)/x.f);}for(int i=0;i<=H;i++){double f=i*(double)SR/(2*H);if(ho){double r=1,x=f/hf;for(int k=0;k<hs;k++)r*=x*x;m[i]*=(float)(r/(1+r));}if(lo){double r=1,x=f/lf;for(int k=0;k<ls;k++)r*=x*x;m[i]*=(float)(1/(1+r));}m[i]=fsqrt(m[i]);}}};
 // EQ match: 0-30 third-octave gains from 20 Hz, 31 amount %, 32 output
 struct MatchEq:FirEq{float g[31]={},am=1;void param(int i,float v)override{if(i<31)g[i]=v;else if(i==31)am=v*.01f;else{o.set(db2lin(v));return;}dirty=true;}

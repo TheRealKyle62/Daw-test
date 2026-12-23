@@ -8,5 +8,5 @@ export const registerClipPainter = (kind: Clip['kind'], f: ClipPainter) => void 
 export const clipPainter = (kind: Clip['kind']) => painters.get(kind);
 /** Ask the timeline to repaint, e.g. when a thumbnail finishes loading */
 export const repaintTimeline = () => redraw(); export const setRepaint = (f: () => void) => { redraw = f; };
-/** Drag type for media from a list or browser: dataTransfer.setData(MEDIA_DRAG, mediaId) */
+/** Drag type for media from a list or browser: dataTransfer.setData(MEDIA_DRAG, ids joined with commas) */
 export const MEDIA_DRAG = 'application/x-daw-media';

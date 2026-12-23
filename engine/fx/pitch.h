@@ -2,7 +2,7 @@
 #include "common.h"
 // Phase vocoder with peak-locked phases. One set of rotations drives both channels, so the stereo image holds.
 // 0 semitones,1 cents,2 formant st,3 preserve formants,4 mix,5 output
-struct PitchShift:Fx{enum{N=2048,H=256,HB=N/2+1};Buf<float>iL,iR,oL,oR,re,im,w,mag,env,ce,ci,yr,yi,rot,prot;Buf<double>ph;Buf<int>pk,ppk;float st=0,ct=0,fm=0;bool pf=1;Smooth m,o;DelayLine dr[2];int c=0,wp=0;float nm=0;
+struct PitchShift:Fx{const int N=2048*rateMul(),H=N/8,HB=N/2+1;Buf<float>iL,iR,oL,oR,re,im,w,mag,env,ce,ci,yr,yi,rot,prot;Buf<double>ph;Buf<int>pk,ppk;float st=0,ct=0,fm=0;bool pf=1;Smooth m,o;DelayLine dr[2];int c=0,wp=0;float nm=0;
   PitchShift(){for(Buf<float>*b:{&iL,&iR,&oL,&oR,&re,&im,&w,&mag,&env,&ce,&ci,&yr,&yi})b->init(N);ph.init(HB);pk.init(HB);ppk.init(HB);for(int i=0;i<N;i++)w[i]=hann(i,N);nm=1.f/(N*(N/H)*.375f);m.time(20);o.time(20);for(auto&d:dr)d.init(N+64);}
   int latency()override{return N;} void param(int i,float v)override{switch(i){case 0:st=v;break;case 1:ct=v;break;case 2:fm=v;break;case 3:pf=v>.5f;break;case 4:m.set(v*.01f);break;case 5:o.set(db2lin(v));}}
   void reset()override{for(Buf<float>*b:{&iL,&iR,&oL,&oR})b->clear();ph.clear();ppk.clear();for(auto&d:dr)d.clear();c=wp=0;}
@@ -11,7 +11,7 @@ struct PitchShift:Fx{enum{N=2048,H=256,HB=N/2+1};Buf<float>iL,iR,oL,oR,re,im,w,m
     bool ff=pf||fabs_(fm)>.01f;if(ff){for(int k=0;k<HB;k++)ce[k]=flog2(mag[k]+1e-7f);for(int k=1;k<N/2;k++)ce[N-k]=ce[k];ci.clear();F.run(ce.p,ci.p);int cut=(int)(SR*.0016f);for(int i=0;i<N;i++){int q=tmin(i,N-i);float g=q<cut?1.f:q<cut*3/2?1-(float)(q-cut)/(cut/2):0.f;ce[i]*=g/N;ci[i]=0;}F.run(ce.p,ci.p);for(int k=0;k<HB;k++)env[k]=ce[k];}
     yr.clear();yi.clear();
     // regions around each spectral peak move together
-    int np=0;static int P[HB];for(int k=2;k<HB-2;k++){float x=mag[k];if(x>mag[k-1]&&x>=mag[k+1]&&x>mag[k-2]&&x>=mag[k+2])P[np++]=k;}
+    int np=0;static int P[4097];for(int k=2;k<HB-2;k++){float x=mag[k];if(x>mag[k-1]&&x>=mag[k+1]&&x>mag[k-2]&&x>=mag[k+2])P[np++]=k;}
     int lo=0;for(int i=0;i<np;i++){int p=P[i],hi=HB-1;if(i+1<np){int q=P[i+1];float mn=1e30f;hi=p;for(int k=p;k<=q;k++)if(mag[k]<mn){mn=mag[k];hi=k;}}
       float a=mag[p-1],b=mag[p],d=mag[p+1],off=clampv((d-a)/(2*(2*b-a-d)+1e-9f)*1.f,-.5f,.5f);double f=p+off,sh=f*(beta-1);int is=(int)dfloor(sh+.5);double prev=ph[p];double add=sh*H/N;double phi=prev+add;phi-=dfloor(phi);
       float cr=fsin1((float)phi+.25f),sr=fsin1((float)phi);int s=1;(void)s;for(int k=lo;k<=hi;k++){pk[k]=p;int t=k+is;if(t<1||t>=HB-1)continue;float g=1;if(ff){float want=clampv((pf?t/fr:k/fr),0.f,HB-2.f);int wi=(int)want;float e=env[wi]+(env[wi+1]-env[wi])*(want-wi);g=fexp2(clampv(e-env[k],-10.f,6.f));}
