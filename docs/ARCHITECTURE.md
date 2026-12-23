@@ -53,17 +53,19 @@ MPL-2.0 lets these libraries be used in any project. Changes to the library file
 ## 3. Repository layout
 
 ```text
-/apps/web            Interface and app shell
-/packages/model      Session data, commands, undo
-/packages/engine     C++ engine and effects
-/packages/engine-js  Audio thread wrapper and typed interface
-/packages/media      Import, export, waveform cache
-/packages/video      Video decode, sync, timecode
-/packages/storage    Browser storage and folder access
-/packages/ui         Knobs, faders, meters, shared controls
-/tests               Golden renders, sync clips, browser tests
-/docs                Plan, decisions, manual
+/engine              C++ mixer engine, effects and instruments
+/engine/offline      C++ stretch, pitch and restoration
+/src/model           Session data, commands, undo, time
+/src/audio           Audio thread, streaming, offline rendering
+/src/storage         Browser storage, import, saving
+/src/ui              App shell and shared controls
+/src/features        One folder per feature area
+/public              Compiled engines and service worker
+/tests/unit          Engine, effects and logic, in Node
+/tests/e2e           Real Chrome
 ```
+
+Rules for adding to it are in [CONTRACTS.md](CONTRACTS.md).
 
 ## 4. Time
 
@@ -199,7 +201,7 @@ The video window can be moved to another monitor and made full screen. Timecode,
 ```text
 My Session/
   session.json        Current state
-  session.log         Edits since the last full save
+  session.tmp.json    Safety copy written first
   Audio Files/        Recordings and imports, never modified
   Video Files/        Video, copied or linked
   Rendered Files/     Freeze, consolidate and processed clips

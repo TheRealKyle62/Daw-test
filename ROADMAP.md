@@ -1,6 +1,6 @@
 # Browser DAW: roadmap
 
-**Status: plan only, waiting for Kieran's review. No application code exists yet.**
+**Status: built and running. See [what's left](#whats-left) for the gaps.**
 
 The goal is a Pro Tools-style workstation that runs in a browser tab: multitrack recording, sample-accurate editing, a full mixer with automation, MIDI and instruments, and frame-accurate video playback for post work.
 
@@ -9,6 +9,52 @@ The goal is a Pro Tools-style workstation that runs in a browser tab: multitrack
 | **ROADMAP.md** (this file) | Decisions to approve, browser limits, build order, how each phase is judged finished |
 | [docs/FEATURES.md](docs/FEATURES.md) | The full feature checklist, each item with an ID, phase and priority |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the engine, storage, video sync and session format work |
+
+## Progress
+
+<!--progress-->
+| Phase | ✅ Done | 🟡 Partly | ☐ Not yet |
+|---|---|---|---|
+| 0. Foundations | 2 | 0 | 0 |
+| 1. Playback and session core | 39 | 2 | 1 |
+| 2. Video | 20 | 1 | 0 |
+| 3. Editing | 52 | 1 | 2 |
+| 4. Mixing, routing and automation | 32 | 4 | 5 |
+| 5. Recording | 15 | 3 | 1 |
+| 6. Built-in effects | 38 | 1 | 0 |
+| 7. Export and exchange | 19 | 1 | 2 |
+| 8. MIDI and instruments | 25 | 6 | 3 |
+| 9. Post-production | 15 | 2 | 9 |
+| 10. Time, pitch and restoration | 13 | 0 | 1 |
+| 11. Plugins and scripting | 7 | 0 | 2 |
+| 12. Game audio tools | 9 | 0 | 0 |
+| 13. Collaboration (optional) | 0 | 1 | 5 |
+| 14. Finish | 2 | 1 | 2 |
+| **All 344 features** | **288** | **23** | **33** |
+<!--/progress-->
+
+A tick means the feature works and an automated test covers it. Details are in [docs/FEATURES.md](docs/FEATURES.md).
+
+### What's left
+
+- **Surround and Atmos-style formats.** The engine is stereo. This is a rebuild of the mixer's core, not an add-on
+- **AAF import and export.** EDL and DAWproject work
+- **Collaboration.** Needs accounts and paid storage, so it waits for a decision
+- **Smaller gaps.** Choice of pan law, pre-fader listen, talkback, cue mixes, several outputs per track, per-track delay, clip launcher, notation, MPE, transcription and stem separation
+
+### Checked by machine, not by a person
+
+- Recording and calibration were tested with a simulated input, never a real interface
+- MIDI input, MIDI clock and Mackie Control were tested with simulated messages, never real hardware
+- Effects and instruments were measured. Nobody has judged how they sound
+- The Wwise import file follows the documented layout. It hasn't been opened in Wwise
+- Tests ran in Chrome on Linux. Firefox and Safari haven't been tried
+- The endurance tests in this plan (10 minutes on every change, an hour per phase) haven't been run
+
+### Known limits
+
+- Quantising audio can't move a hit that sits right at the start of a clip
+- Web plugins only run live, so tracks using them have to be recorded in real time before a bounce
 
 ## Contents
 
@@ -270,7 +316,7 @@ Reply with anything you want changed. "Go with the recommendations" is enough to
 - [ ] **Your video files:** what format do you normally get?
 - [ ] **Name:** what's it called?
 
-After approval, work starts at Phase 0 and goes in order, pausing at each exit test for you to try the build.
+The build went ahead in one run at Kieran's request instead of pausing after each phase.
 
 ---
 
