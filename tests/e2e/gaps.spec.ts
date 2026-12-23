@@ -33,3 +33,7 @@ test('running out of storage is reported and loses nothing', async ({ page, cont
   const r = await page.evaluate(async () => { const n = daw.getSession().tracks.length, m = Object.keys(daw.getSession().media).length; let msg = ''; try { await daw.addMedia('big', [new Float32Array(48000 * 60)]); } catch (e: any) { msg = e.message; } return { msg, same: daw.getSession().tracks.length === n && Object.keys(daw.getSession().media).length === m, plays: await daw.engine.renderOffline({ start: 0, end: 4800 }).then((o: any) => o[0][0][1000] !== 0) }; });
   console.log(JSON.stringify(r)); expect(r.msg).toMatch(/storage|space|full/i); expect(r.same).toBe(true); expect(r.plays).toBe(true);
 });
+test('the app never grows wider than the window', async ({ page }) => {
+  await go(page); await page.evaluate(() => { daw.edit('many', (s: any) => { for (let i = 0; i < 30; i++) s.tracks.unshift(daw.makeTrack('audio', 'Track with a long name ' + i)); }); daw.ui.openPanel('record'); });
+  for (const [w, h] of [[1440, 900], [1024, 700], [820, 1180]]) for (const view of ['edit', 'mix', 'both']) { await page.setViewportSize({ width: w, height: h }); await page.evaluate(view => daw.setUI({ view }), view); await page.waitForTimeout(150); expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${w} ${view}`).toBeLessThanOrEqual(0); await expect(page.getByRole('button', { name: 'Both', exact: true })).toBeInViewport({ ratio: 1 }); }
+});
