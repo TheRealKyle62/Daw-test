@@ -1,0 +1,344 @@
+# What proves each feature. One line per feature: ID | test file | part of the test's title | words the test must contain (optional, comma separated)
+# scripts/status.py ticks a feature only when every test named here exists and contains those words.
+# A line starting with ~ is a feature that is partly there; the text after the last | says what is missing.
+# Features with no line here are shown as not built.
+SES-01 | shell.e2e | a new session starts fresh
+SES-02 | gaps.e2e | templates and sample rates | 44100
+SES-03 | highrate.e2e | kHz session streams
+SES-04 | io.e2e | every format is valid | bits
+SES-05 | io.e2e | archives, copies, folders | copy
+SES-06 | safety.e2e | a crash halfway through a save
+SES-07 | shell.e2e | a new session starts fresh | Home
+SES-08 | gaps.e2e | templates and sample rates | template
+SES-09 | safety.e2e | same name keep their own audio
+SES-10 | io.e2e | imports tracks, conforms an EDL
+SES-11 | io.e2e | imports tracks, conforms an EDL | backup
+SES-12 | workspace.e2e | demo session, manual | notes
+SES-13 | formats.e2e | imports awkward real files
+SES-14 | highrate.e2e | dragging from the clip list
+SES-14 | editing.e2e | navigation: zoom | drop
+SES-15 | pcm | converts rates identically
+SES-16 | post | WAV round-trips with loop points and timestamp
+SES-17 | formats.e2e | a field recorder file names its tracks
+SES-18 | workspace.e2e | clip list inserts
+SES-19 | workspace.e2e | media browser reads folders
+SES-20 | workspace.e2e | clip list inserts | rename
+SES-21 | io.e2e | imports tracks, conforms an EDL | elink
+SES-22 | io.e2e | imports tracks, conforms an EDL | unused
+SES-23 | gaps.e2e | running out of storage
+SES-24 | io.e2e | archives, copies, folders | older
+TRN-01 | transport.e2e | playing is shown only once
+TRN-02 | transport.e2e | J, K and L shuttle
+TRN-03 | transport.e2e | the loop follows a new selection
+TRN-03 | wait | moving a loop at sample
+TRN-04 | workspace.e2e | shuttle, pre-roll | ostRoll
+TRN-05 | gaps.e2e | transport: cursor follows
+TRN-06 | workspace.e2e | shuttle, pre-roll | playRange
+TRN-07 | transport.e2e | J, K and L shuttle
+TRN-08 | workspace.e2e | memory locations | umpad
+TRN-09 | engine | round-trips timecode at every rate
+TRN-10 | editing.e2e | navigation: zoom | uler
+TRN-11 | lanes-ui.e2e | typing a far position
+TRN-12 | lanes-ui.e2e | markers: double-click adds
+TRN-13 | workspace.e2e | memory locations
+TRN-14 | workspace.e2e | memory locations | track
+TRN-15 | workspace.e2e | memory locations | text
+TRN-16 | editing.e2e | navigation: zoom
+TRN-17 | gaps.e2e | transport: cursor follows | oggle
+TRN-18 | gaps.e2e | transport: cursor follows | scroll
+TRN-19 | editing.e2e | navigation: zoom | verview
+TRN-20 | editing.e2e | navigation: zoom | pin
+TRK-01 | core.e2e | plays, streams, meters
+TRK-02 | mixer.e2e | mix window controls | send
+TRK-03 | surround | sends from a panned track
+TRK-04 | mixer.e2e | groups, VCA, folders
+TRK-05 | mixer.e2e | groups, VCA, folders | older
+TRK-06 | expression.e2e | a MIDI track plays an outside device
+TRK-07 | midi.e2e | every instrument plays
+TRK-08 | video.e2e | trim, move, gaps
+TRK-09 | shell.e2e | select all and delete
+TRK-10 | coverage.e2e | track colour, hide and show
+TRK-11 | gaps.e2e | solo safe
+TRK-12 | mixer.e2e | solo buttons can listen
+TRK-13 | editing.e2e | navigation: zoom | height
+TRK-14 | coverage.e2e | track colour, hide and show
+TRK-15 | coverage.e2e | an inactive track is silent
+TRK-16 | mixer.e2e | freeze and commit null
+TRK-17 | mixer.e2e | freeze and commit null | ommit
+TRK-18 | mixer | snapshots, presets
+TRK-19 | midi | tempo changes move tick-based
+EDT-01 | editing.e2e | smart tool trims
+EDT-02 | editing.e2e | grid, relative grid
+EDT-03 | clips-ui.e2e | shuffle takes a group
+EDT-04 | editing.e2e | grid, relative grid | 'spot'
+EDT-05 | coverage.e2e | Zoomer tool
+EDT-06 | editing.e2e | loop trim, groups | trim
+EDT-07 | clips-ui.e2e | a click selects the clip
+EDT-08 | clips-ui.e2e | a click selects the clip
+EDT-09 | editing.e2e | smart tool trims
+EDT-10 | editing.e2e | clip gain, gain line | pencil
+EDT-11 | editing.e2e | loop trim, groups | scrub
+EDT-12 | clips-ui.e2e | duplicate, copy and paste
+EDT-13 | editing | heals back into one clip
+EDT-14 | editing.e2e | keyboard editing | trim
+EDT-15 | editing.e2e | keyboard editing | nudge
+EDT-16 | editing | slips contents
+EDT-17 | coverage.e2e | sync points and clip ends
+EDT-18 | coverage.e2e | sync points and clip ends
+EDT-19 | gaps.e2e | solo safe | lock
+EDT-20 | editing | groups nest
+EDT-21 | editing | loops, then unloops
+EDT-22 | editing.e2e | processing makes new audio | onsolidate
+EDT-23 | editing.e2e | processing makes new audio | everse,ormali
+EDT-24 | editing.e2e | keyboard editing | ransient
+EDT-25 | editing | strips silence with padding
+EDT-26 | editing | inserts and cuts time everywhere
+EDT-27 | mixer.e2e | groups, VCA, folders | group
+EDT-28 | editing.e2e | loop trim, groups | istory
+EDT-29 | clips.e2e | replace swaps every matching
+EDT-30 | clips.e2e | clip effects are heard live
+EDT-31 | editing | equal-gain crossfade
+EDT-32 | editing | batches fades
+EDT-33 | engine | renders the same at any block size
+EDT-34 | editing.e2e | clip gain, gain line
+EDT-35 | editing | converts clip gain to automation
+EDT-36 | editing.e2e | playlists: new
+EDT-37 | editing.e2e | playlists: new | udition
+EDT-38 | editing.e2e | playlists: new | rat
+EDT-39 | editing | comps takes
+EDT-40 | clips.e2e | target playlist collects
+REC-01 | record.e2e | records the device
+REC-02 | record.e2e | records the device | apabilit
+REC-03 | coverage.e2e | an armed track shows its level
+REC-04 | coverage.e2e | an armed track shows its level
+REC-05 | coverage.e2e | an armed track shows its level
+REC-06 | record.e2e | calibration lines recordings up
+REC-07 | record.e2e | calibration lines recordings up | ffset
+REC-09 | record.e2e | records the device
+REC-10 | record.e2e | calibration lines recordings up | punch
+REC-11 | record.e2e | loop record makes a take | uick
+REC-12 | record.e2e | loop record makes a take
+REC-13 | record.e2e | TrackPunch arms one track
+REC-14 | record.e2e | TrackPunch arms one track | estructive
+REC-15 | click.e2e | click plays through its own track
+REC-16 | record.e2e | a take survives the page
+REC-17 | click.e2e | armed inputs are kept
+REC-18 | record.e2e | loop record makes a take | bus
+REC-19 | mixer.e2e | cue mix on a second device | alkback
+MIX-01 | mixer.e2e | mix window controls
+MIX-02 | mixer | round-trips fader positions
+MIX-03 | surround | pan laws
+MIX-04 | mixer | moves inserts with their automation
+MIX-05 | mixer.e2e | mix window controls | send
+MIX-06 | mixer.e2e | mix window controls | aders
+MIX-07 | effects.e2e | loudness meter reads
+MIX-08 | mixer.e2e | sidechain from a bus
+MIX-09 | mixer | snapshots, presets
+MIX-10 | mixer | snapshots, presets | paste
+MIX-11 | mixer.e2e | groups, VCA, folders | spill
+MIX-12 | coverage.e2e | buses: named in I/O setup
+MIX-13 | mixer.e2e | extra outputs, manual delay | utput
+MIX-14 | mixer.e2e | sidechain from a bus
+MIX-15 | surround | plays into several outputs
+MIX-16 | engine | nulls below -120 dBFS
+MIX-17 | surround | manual delay moves a track
+MIX-18 | mixer | refuses feedback
+MIX-19 | mixer.e2e | cue mix on a second device | peaker
+MIX-20 | mixer.e2e | cue mix on a second device | cue
+AUT-01 | engine | automates volume and mutes
+AUT-01 | workspace | is automated
+AUT-02 | mixer.e2e | writes automation in touch | latch,touch
+AUT-03 | mixer.e2e | writes automation in touch | trim
+AUT-04 | lanes-ui.e2e | automation lanes, send lanes included
+AUT-05 | editing.e2e | clip gain, gain line
+AUT-06 | coverage.e2e | every curve shape plays
+AUT-07 | editing | draws shapes in range
+AUT-08 | editing | moves between tracks
+AUT-09 | gaps.e2e | automation values are captured
+AUT-10 | mixer.e2e | automation preview is heard
+AUT-11 | mixer.e2e | AutoMatch glides back
+AUT-12 | mixer.e2e | writes automation in touch | uspend
+AUT-13 | mixer | thins within tolerance
+AUT-14 | mods | an LFO moves a fader
+VID-01 | video.e2e | 100 random seeks
+VID-02 | video.e2e | trim, move, gaps | bad
+VID-03 | video.e2e | picture and sound stay together
+VID-04 | video.e2e | 100 random seeks
+VID-05 | video.e2e | picture and sound stay together | loop
+VID-06 | video.e2e | pull-up, sync offset | uality
+VID-07 | video.e2e | pull-up, sync offset | ffset
+VID-08 | video.e2e | trim, move, gaps | roxy
+VID-09 | video.e2e | sound with a late start | rores
+VID-10 | video.e2e | the window itself
+VID-12 | video.e2e | the window itself
+VID-13 | video.e2e | sound with a late start
+VID-14 | video.e2e | trim, move, gaps
+VID-15 | video | picks the top track
+VID-16 | engine | round-trips timecode at every rate
+VID-17 | coverage.e2e | Foley and spotting lists
+VID-18 | video | writes overlay text
+VID-19 | video | writes overlay text | feet
+VID-20 | video.e2e | pull-up, sync offset | ull
+VID-21 | video.e2e | trim, move, gaps | cut
+VID-22 | video.e2e | trim, move, gaps | ompare
+VID-23 | video.e2e | exports: untouched copy
+VID-24 | video.e2e | exports: untouched copy | urn
+VID-25 | video.e2e | sound with a late start | tracks
+FX-01 | effects | compressor follows its static curve
+FX-02 | effects | limiter never exceeds
+FX-03 | effects | gate closes to its range
+FX-04 | effects | de-esser reduces highs
+FX-05 | effects | multiband splits and sums flat
+FX-06 | effects | bus compressor and transient shaper
+FX-07 | effects | bus compressor and transient shaper
+FX-08 | effects | dynamic EQ cuts only when loud
+FX-09 | effects | follows the analogue curve
+FX-10 | effects | 48 dB per octave
+FX-11 | effects | linear phase EQ matches
+FX-12 | effects | filter resonates at its cutoff
+FX-13 | ir | EQ match finds the tonal difference
+FX-14 | effects | speaker types band-limit
+FX-15 | effects | reverb decay matches the knob
+FX-16 | effects | convolution equals direct convolution
+FX-17 | effects | delay lands on the note
+FX-18 | effects | tape delay heads and shimmer
+FX-19 | effects | freeze holds and stays stable
+FX-20 | ir | recovers a known room
+FX-21 | effects | oversampling removes aliasing
+FX-22 | effects | bitcrusher quantises
+FX-23 | effects | chorus, flanger, phaser
+FX-24 | effects | ring mod, tremolo, auto-pan
+FX-24 | effects | frequency shifter rejects
+FX-25 | effects | pitch shifter keeps formants
+FX-26 | effects | vocoder imposes
+FX-27 | effects | granular freeze repeats
+FX-29 | effects | is transparent when it should be
+FX-30 | effects | width folds to mono
+FX-31 | effects | signal generator levels
+FX-32 | effects | loudness meets the EBU
+FX-33 | effects | spectrum, phase and tuner
+FX-34 | effects | spectrum, phase and tuner
+FX-35 | effects | spectrum, phase and tuner
+FX-36 | effects | reference player matches loudness
+FX-37 | process.e2e | effects apply to clips
+FX-38 | coverage.e2e | a chain of two effects
+FX-39 | coverage.e2e | effects process several clips
+MID-01 | midi.e2e | piano roll: draw, move
+MID-02 | midi.e2e | piano roll: draw, move | bend
+MID-03 | midi | quantise: strength, swing
+MID-04 | expression.e2e | devices: MPE input | uantise
+MID-05 | midi | scale, transpose, legato
+MID-06 | midi | step patterns: ratchet
+MID-07 | midi.e2e | tools and panels work | vent
+MID-08 | notation.e2e | notation follows the clip
+MID-09 | midi | merges, replaces and extends clips
+MID-10 | midi | arpeggiator, chords
+MID-11 | mpe | one note bends while the other holds
+MID-12 | expression.e2e | devices: MPE input
+MID-13 | midi.e2e | typing keyboard records
+MID-14 | midi.e2e | devices map
+MID-16 | expression.e2e | devices: MPE input | ffset
+MID-17 | engine | tempo ramps invert
+MID-18 | notation | compound and odd metres
+MID-19 | midi | identify beat puts a bar line
+MID-20 | midi | chords are detected
+MID-21 | midi | sections reorder
+INS-01 | instruments | oscillators alias below
+INS-02 | instruments | sampler picks zones
+INS-03 | surround | drum pads play into their own buses
+INS-04 | instruments | are in tune | fm
+INS-05 | instruments | are in tune | wavetable
+INS-06 | instruments | every preset is valid
+INS-07 | instruments | are in tune | piano
+INS-08 | midi | SFZ regions inherit
+INS-09 | expression.e2e | preset browser: search
+INS-10 | launcher.e2e | launched clips start on the exact sample
+PST-01 | post.e2e | ADR: cues
+PST-02 | post | beeps lead the punch evenly
+PST-03 | post.e2e | ADR: cues | record
+PST-04 | post.e2e | ADR: cues | take
+PST-05 | post.e2e | a cue sheet saves as a real PDF
+PST-06 | post | room tone keeps an even level
+PST-07 | post | aligns speech-like bursts
+PST-09 | coverage.e2e | Foley and spotting lists
+PST-10 | coverage.e2e | Foley and spotting lists
+PST-11 | post | matches recorder channels
+PST-12 | post.e2e | replacement dialogue lines up
+PST-13 | conform.e2e | conforms from two AAFs
+PST-14 | conform.e2e | works out the new cut
+PST-15 | surround.e2e | bounces surround WAV
+PST-16 | surround | engine matches the maths
+PST-17 | surround.e2e | surround panner, meters
+PST-18 | surround | folds 5.1 to stereo with the ITU
+PST-19 | surround | delays and shades the far ear
+PST-20 | surround | spherical harmonics
+PST-21 | io.e2e | levels hit their target
+PST-22 | post | gates quiet passages and reports
+PST-23 | post.e2e | stems add up to the mix
+TPR-01 | process | exact length, pitch within 2 cents
+TPR-02 | procui.e2e | Elastic changes pitch and length
+TPR-03 | process | quantise maps land on the grid
+TPR-04 | midi.e2e | sampler slices play back
+TPR-05 | process | segments notes and moves one
+TPR-06 | process | flattens vibrato and corrects
+TPR-07 | midi | groove carries timing
+TPR-08 | process | tempo
+TPR-08 | process | key
+TPR-09 | process | learned noise reduction
+TPR-10 | process | hum: finds 49.97
+TPR-11 | process | clicks
+TPR-11 | process | clipping
+TPR-12 | process | reverb tails drop
+TPR-13 | procui.e2e | Spectral edit says what it changed
+EXP-01 | exports.e2e | every export reports
+EXP-02 | io.e2e | every format is valid | opus,flac,mp3,aac,aiff
+EXP-03 | io.e2e | every format is valid
+EXP-04 | stems.e2e | stems with tracks and buses both ticked
+EXP-05 | stems.e2e | stems with tracks and buses both ticked
+EXP-06 | io | dither removes distortion
+EXP-07 | io.e2e | levels hit their target
+EXP-08 | io.e2e | stems null against the mix | tail,handles
+EXP-09 | io.e2e | every format is valid | artist
+EXP-10 | coverage.e2e | bounce names follow
+EXP-11 | stems.e2e | a finished bounce can be downloaded
+EXP-12 | aaf.e2e | the dialogs import
+EXP-13 | aafwrite | comes back the same
+EXP-14 | post | EDL round-trips
+EXP-15 | midi | MIDI round trip keeps
+EXP-16 | exports.e2e | DAWproject import that fails
+EXP-16 | io.e2e | archives, copies, folders and DAWproject
+EXP-17 | io.e2e | imports tracks, conforms an EDL | eport
+PLG-01 | workspace.e2e | web audio module: null test
+PLG-02 | workspace.e2e | web audio module: null test | Favourite
+PLG-03 | workspace.e2e | web audio module: null test | without plugins
+PLG-04 | safety.e2e | a script in a session waits
+PLG-05 | workspace.e2e | effect scripts, batch scripts
+PLG-06 | workspace.e2e | effect scripts, batch scripts | acro
+PLG-07 | workspace.e2e | mackie control
+GAM-01 | post.e2e | game audio: variations
+GAM-02 | post | names, numbers per group
+GAM-03 | post | variations repeat from a seed
+GAM-04 | post | makes loops with no jump
+GAM-05 | post | random container respects
+GAM-06 | post | layer crossfade keeps
+GAM-07 | post | writes the Wwise
+GAM-08 | coverage.e2e | FMOD export makes
+GAM-09 | post.e2e | game audio: variations | oudness
+UIX-01 | shell.e2e | command search knows other words
+UIX-02 | editing | thousands of random edits
+UIX-03 | workspace.e2e | shortcuts, layouts, display
+UIX-04 | workspace.e2e | looks right in both themes
+UIX-05 | workspace.e2e | shortcuts, layouts, display | ayout
+UIX-06 | workspace.e2e | audio settings, usage
+UIX-07 | workspace.e2e | audio settings, usage
+UIX-08 | coverage.e2e | one key goes between
+UIX-09 | workspace.e2e | audio settings, usage | ooltip
+UIX-11 | touch.e2e | timeline: a finger edits
+UIX-12 | offline.e2e | installs, then opens
+UIX-13 | workspace.e2e | demo session, manual
+~REC-08 | Up to 8 channels are coded. Never tried on a real interface
+~VID-11 | Second window works. Full screen has no test
+~FX-28 | Works with speed and distance controls. No path editor
+~MID-15 | Sends clock and MTC. Never tried with hardware, and doesn't receive
+~COL-04 | Backups can be browsed and restored. No side-by-side compare
+~UIX-10 | Controls are named and the shell works by keyboard. Editing the timeline with a screen reader isn't solved

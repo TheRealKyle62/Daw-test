@@ -5,3 +5,4 @@ playwright-report
 *.local
 .vite
 /tmp
+__pycache__/

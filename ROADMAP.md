@@ -16,21 +16,21 @@ The goal is a Pro Tools-style workstation that runs in a browser tab: multitrack
 | Phase | ✅ Done | 🟡 Partly | ☐ Not yet |
 |---|---|---|---|
 | 0. Foundations | 2 | 0 | 0 |
-| 1. Playback and session core | 39 | 2 | 1 |
+| 1. Playback and session core | 42 | 0 | 0 |
 | 2. Video | 20 | 1 | 0 |
-| 3. Editing | 52 | 1 | 2 |
-| 4. Mixing, routing and automation | 32 | 4 | 5 |
-| 5. Recording | 15 | 3 | 1 |
+| 3. Editing | 55 | 0 | 0 |
+| 4. Mixing, routing and automation | 41 | 0 | 0 |
+| 5. Recording | 18 | 1 | 0 |
 | 6. Built-in effects | 38 | 1 | 0 |
-| 7. Export and exchange | 19 | 1 | 2 |
-| 8. MIDI and instruments | 25 | 6 | 3 |
-| 9. Post-production | 15 | 2 | 9 |
+| 7. Export and exchange | 22 | 0 | 0 |
+| 8. MIDI and instruments | 33 | 1 | 0 |
+| 9. Post-production | 24 | 0 | 2 |
 | 10. Time, pitch and restoration | 13 | 0 | 1 |
 | 11. Plugins and scripting | 7 | 0 | 2 |
 | 12. Game audio tools | 9 | 0 | 0 |
 | 13. Collaboration (optional) | 0 | 1 | 5 |
-| 14. Finish | 2 | 1 | 2 |
-| **All 344 features** | **288** | **23** | **33** |
+| 14. Finish | 3 | 1 | 1 |
+| **All 344 features** | **327** | **6** | **11** |
 <!--/progress-->
 
 A tick means the feature works and an automated test covers it. Details are in [docs/FEATURES.md](docs/FEATURES.md).

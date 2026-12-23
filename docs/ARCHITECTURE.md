@@ -28,8 +28,8 @@ flowchart TB
 
 Rules:
 
-- The audio thread never allocates memory, waits, reads files or logs.
-- Audio data and meters travel through shared memory. Messages carry control changes only.
+- While playing, the C++ engine mixes in memory it already has. It never waits, reads files or logs. It isn't free of allocation: a changed mixer graph allocates on the audio thread when it's applied, and the JavaScript around the engine makes small objects that the browser cleans up. Neither has caused a dropout in testing, but they are the first places to look if one appears.
+- Streamed audio, recordings, the playhead and level meters travel through shared memory. Mixer graphs, settings, loop changes, gain reduction and effect displays travel as messages.
 - The session model on the main thread is the single source of truth. The engine holds a compiled copy.
 
 ## 2. Technology
@@ -102,14 +102,16 @@ Drop-frame timecode skips labels 00 and 01 each minute, except every tenth minut
 - 128-sample blocks, 32-bit float tracks, 64-bit float summing
 - Clips start, stop, loop and fade on the exact sample. Blocks are split where a loop wraps
 - Automation isn't sample-accurate. Volume, pan and mute are read every 32 samples (0.67 ms at 48 kHz) and ramped in a straight line between readings. Everything else (trim, sends, effect settings) is read once per block of up to 128 samples (2.7 ms), and effects smooth it further so it doesn't click. Lines are stored at exact sample positions, and a bounce uses the same steps as playback
-- Denormals and invalid numbers are caught at each insert. A broken plugin is muted and flagged
+- Invalid numbers are caught at each insert. A broken plugin is muted and flagged
+- Every position or number passed into the engine from outside is checked against its limits, and a fault stops the sound with a message instead of taking the page down
+- A session can hold 320 mixer strips, 160 buses, 4,000 effects and 256 streamed tracks. An edit that would go past that is refused with the reason
 
 ### Graph changes
 
 1. The main thread turns the session into a flat, ordered list of operations.
-2. The list is written to shared memory beside the active one.
-3. The audio thread swaps to it at a block boundary.
-4. Changes that would click are crossfaded over a few milliseconds.
+2. The list is sent to the audio thread as a message.
+3. The audio thread applies it between blocks, keeping the state of everything that hasn't changed.
+4. Level and pan changes ramp to their new value, so they don't click. Adding, removing or reordering an effect while it is sounding can still be heard.
 
 Feedback loops are rejected when the routing is made, with a message naming the loop.
 
@@ -231,10 +233,12 @@ My Session/
   Bounced Files/      Exports
 ```
 
-- Saves write a new file, check it, then replace the old one. An interrupted save leaves the last good version
+- A save writes `session.tmp.json`, then `session.json`, then removes the first. This isn't one atomic step, because browser storage has no rename that every browser supports. Instead, opening a session compares both copies and uses the newest one that reads correctly, so a crash at any point costs at most the last few seconds
+- `info.json`, the summary shown on Home, is rebuilt from the session if it's missing or damaged
+- Everything read from a file is checked and repaired before it's used: sessions, archives, MIDI, audio headers, AAF and MXF
 - The format has a version number. Older sessions upgrade automatically, with a backup kept
-- Imported audio is identified by its content, so duplicates are stored once
-- One tab can edit a session. A second tab opens it read-only
+- Each import gets its own ID and file, so two files with the same name never mix. Importing the same file twice stores it twice
+- One tab can edit a session. A second tab is told it's open elsewhere
 
 ## 9. Session model
 
@@ -286,20 +290,25 @@ Third-party Web Audio Modules run as separate browser audio nodes. They connect 
 
 - **Timeline:** layered canvases for background, clips, automation and playhead. Only what changed is redrawn
 - **Waveforms:** stored at several zoom levels, with raw samples at close zoom
-- **Meters:** drawn from shared memory without going through React
+- **Meters:** levels are drawn from shared memory without going through React
 - **Shortcuts:** a Pro Tools-style preset and full remapping. Browsers reserve a few, such as Ctrl+W and Ctrl+T, so those get alternatives. Installing the app frees some of them
 - **Windows:** Edit, Mix, Video, Transport and plugins can be docked or popped out
-- **Accessibility:** every control works by keyboard and has a readable name. Colour is never the only signal
+- **Accessibility:** controls have readable names, and dialogs, menus, buttons and the mixer work by keyboard. Selecting and editing clips by keyboard works, but the timeline is a drawing and a screen reader can't read what is on it
 
 ## 12. Security and privacy
 
-- Nothing is uploaded unless a sharing feature is explicitly used
-- No tracking by default
+- The app has no server, accounts or tracking. Sessions, audio and video are read and stored by the browser on your computer
+- Scripts can't use the network. Web Audio Modules can: they are ordinary web code from the address you add them from, so they could send audio out. That is why each one needs your approval
 - The page is cross-origin isolated, which shared memory requires. The headers are `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`
 - Imported files are untrusted. Sizes and offsets are checked before use
-- Third-party plugins run code inside the page and can't be fully sandboxed on the audio thread. Each is approved by the user, with a clear warning
+- Effect scripts inside a session never run until you allow that exact code. They run on the audio thread and in workers with everything but maths and arrays removed, and a script that doesn't finish is caught before it starts and while it runs. This is a strong barrier, but it isn't a separate process
+- Web Audio Modules run as part of the page and can't be sandboxed. They load only from addresses in your own plugin list, never because a session asks for one
+- `window.daw`, which tests use, exists only in development or with `?debug` in the address
+- A new version is stamped with its own ID and engine file name. A returning visitor is offered it, and it replaces the old one when they accept or next start with no tab open
 
-## 13. Questions Phase 0 must answer
+## 13. Questions Phase 0 set out to answer
+
+Measured on a small virtual machine without a real audio device, so treat the first as a floor and the rest as open until tried on real hardware.
 
 1. How many streamed tracks before dropouts?
 2. Can helper workers share the audio load safely, and is the added latency worth it?

@@ -30,7 +30,7 @@ export interface Lane { points: AutoPoint[]; suspended?: boolean }
 export interface Track {
   id: ID; name: string; type: TrackType; color: string; channels: 1 | 2; height: number;
   playlists: Playlist[]; active: number;
-  volume: number; pan: number; panR: number; width: number; trim: number; mute: boolean; solo: boolean; soloSafe?: boolean;
+  volume: number; pan: number; panR: number; trim: number; mute: boolean; solo: boolean; soloSafe?: boolean;
   inserts: (Insert | null)[]; sends: (Send | null)[];
   /** bus id. aux/master read from `input`, everything else is a bus id or null for none */
   output: ID | null; input: ID | null; /** extra destinations besides `output` */ outs?: ID[]; /** manual delay in samples; negative plays earlier */ delay?: number; /** surround position, used when the output is wider than stereo */ sur?: Partial<Sur>; /** recording input: device channel index(es) */ recInput?: number[];

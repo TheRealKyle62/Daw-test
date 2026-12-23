@@ -2,7 +2,7 @@
 
 A Pro Tools-style audio workstation that runs in the browser, with frame-accurate video.
 
-Record, edit, mix, automate, work to picture, play instruments, process audio and bounce. Sessions stay on your computer. Nothing is uploaded.
+Record, edit, mix, automate, work to picture, play instruments, process audio and bounce. The app has no server: sessions, audio and video stay in your browser's storage or a folder you choose. Plugins you add from other websites are the one exception, because they run their own code.
 
 ## Run it
 
@@ -15,7 +15,7 @@ npm install
 npm run dev
 ```
 
-Open the address it prints and choose **Open demo session**. Help is under **Help > Manual**, and Ctrl+K searches every command.
+Open the address it prints and choose **Open demo session**. Help is under **Help > Manual**, and Ctrl+K finds commands and panels by name.
 
 GitHub Pages can't host it, because the audio engine needs security headers that Pages doesn't send. Vercel works with the included `vercel.json`.
 
@@ -31,9 +31,16 @@ GitHub Pages can't host it, because the audio engine needs security headers that
 
 Set `CHROME` to your Chrome path if the browser tests can't find it.
 
+## Tests
+
+Every ✅ in the [feature list](docs/FEATURES.md) links to the test behind it, and `python3 scripts/status.py --check` fails if one is missing. GitHub Actions builds the C++ engine from source, then runs the unit tests and the tests in Chrome.
+
+Not covered by any test: how it sounds to a person, real audio interfaces, real MIDI and control hardware, Safari and Firefox.
+
 ## More
 
 - [Roadmap and progress](ROADMAP.md)
 - [Every feature and its status](docs/FEATURES.md)
 - [How it works](docs/ARCHITECTURE.md)
 - [Rules for adding to it](docs/CONTRACTS.md)
+- [Third-party code and licences](THIRD-PARTY.md)

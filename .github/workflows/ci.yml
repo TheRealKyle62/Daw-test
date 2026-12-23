@@ -1,0 +1,39 @@
+name: Tests
+on:
+  push:
+    branches: [main, next]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      # Build the engines from their C++ source, so the tests check the source and not only the committed files
+      - run: sudo apt-get update && sudo apt-get install -y clang lld
+      - run: scripts/build-engine.sh && scripts/build-offline.sh
+      - run: npx tsc --noEmit
+      - run: npx vitest run
+      - run: python3 scripts/status.py --check
+      - run: scripts/check-vendor.sh
+      - run: npx vite build
+  browser:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix: { shard: [1, 2, 3, 4] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: npx playwright install --with-deps chrome
+      - run: npx playwright test --shard=${{ matrix.shard }}/4 --retries=1
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: 'browser-${{ matrix.shard }}', path: test-results }
