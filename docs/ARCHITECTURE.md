@@ -128,6 +128,26 @@ Clip -> clip gain -> fades -> sum clips -> input trim
 - Video and the playhead are offset by the total, so the picture matches what is heard
 - Record-armed tracks can bypass high-latency plugins
 
+### Surround
+
+Buses can be stereo, LCR, quad, 5.1, 7.1, 5.1.4 or 7.1.4. Channels always run in WAV order, in buses, meters and files:
+
+| Format | Channels | WAV mask |
+|---|---|---|
+| LCR | L R C | 0x7 |
+| Quad | L R Ls Rs | 0x33 |
+| 5.1 | L R C LFE Ls Rs | 0x3F |
+| 7.1 | L R C LFE Lrs Rrs Lss Rss | 0x63F |
+| 5.1.4 | 5.1, then Tfl Tfr Tbl Tbr | 0x2D03F |
+| 7.1.4 | 7.1, then Tfl Tfr Tbl Tbr | 0x2D63F |
+
+- Only strips playing from or into a wide bus take the wide path (`engine/surround.h`). Stereo strips run the same code as before, and a test holds their output to the exact bits
+- A mono or stereo track playing into a wide bus is placed by the surround panner, at constant power, after its fader
+- Stereo effects on a wide bus run once per pair, with C and LFE on their own. Scripts and bridged plugins work on L/R only
+- Different formats meet through a matrix from the session's fold-down levels. Defaults follow ITU-R BS.775
+- Binaural, listen (AFL/PFL), cue outputs and talkback exist only in the live player, so a render can't contain them
+- AmbiX bounces encode the finished speaker channels, in ACN order with SN3D weights. The LFE is left out
+
 ### Disk streaming
 
 - A worker reads ahead into one ring buffer per playing clip
