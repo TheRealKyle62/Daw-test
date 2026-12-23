@@ -1,6 +1,5 @@
 // Reads clips ahead of the playhead into one ring per track, and writes recordings to disk.
 import { posAt, renderClips, untilWrap } from './clips';
-import { setClipRate } from './clipfx';
 import { C, REC_CH, REC_RING, RING, RMASK, type FromStream, type LoopSpec, type StreamTrack, type ToStream } from './shared';
 import { dir } from '../storage/files';
 type Media = { file: string; channels: number; length: number };
@@ -23,7 +22,7 @@ let tick = 0; setInterval(() => { try { if (active && Atomics.load(ctrl, C.playi
 let q = Promise.resolve(); onmessage = e => { q = q.then(() => on(e.data)).catch(x => send({ t: 'error', msg: String(x.message) })); };
 async function on(m: ToStream) { switch (m.t) {
   case 'init': ctrl = new Int32Array(m.ctrl); rec = new Float32Array(m.rec); break;
-  case 'tracks': { media = m.media; setClipRate(m.sr); const ids = new Set(m.tracks.map(t => t.id)); let ch = false; for (const [id, r] of rings) if (!ids.has(id)) { rings.delete(id); freeIdx.push(r.idx); written.delete(id); ch = true; } const old = new Map(tracks.map(t => [t.id, t.clips]));
+  case 'tracks': { media = m.media; const ids = new Set(m.tracks.map(t => t.id)); let ch = false; for (const [id, r] of rings) if (!ids.has(id)) { rings.delete(id); freeIdx.push(r.idx); written.delete(id); ch = true; } const old = new Map(tracks.map(t => [t.id, t.clips]));
     for (const t of m.tracks) if (!rings.has(t.id)) { const sab = new SharedArrayBuffer(RING * 8); rings.set(t.id, { sab, l: new Float32Array(sab, 0, RING), r: new Float32Array(sab, RING * 4), idx: freeIdx.pop()! }); written.set(t.id, 0); Atomics.store(ctrl, C.writeK + rings.get(t.id)!.idx, 0); ch = true; }
     const need = new Set<string>(); for (const t of m.tracks) for (const c of t.clips) if (c.mediaId && media[c.mediaId]) need.add(media[c.mediaId].file); await Promise.all([...need].map(open)); for (const [f, h] of handles) if (!need.has(f) && !recFiles?.some(r => r.h === h)) { h.close(); handles.delete(f); }
     tracks = m.tracks; if (ch) send({ t: 'rings', rings: Object.fromEntries([...rings].map(([id, r]) => [id, { sab: r.sab, idx: r.idx }])) });
