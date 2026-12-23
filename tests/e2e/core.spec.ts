@@ -10,7 +10,7 @@ test('plays, streams, meters, loops, renders and survives reload', async ({ page
     const [o] = await daw.engine.renderOffline({ start: 0, end: n }); let d = 0; for (let i = 100; i < n - 100; i++) d = Math.max(d, Math.abs(o[0][i] - x[i])); await daw.saveSession(); return { rate: (b - a) / 48000, mt, st, at, lp, d, id: daw.getSession().id };
   });
   console.log(JSON.stringify(r)); expect(r.rate).toBeGreaterThan(0.4); expect(r.rate).toBeLessThan(0.62); expect(r.mt).toBeCloseTo(0.5, 1); expect(r.st.underruns).toBe(0); expect(r.lp).toBeGreaterThanOrEqual(24000); expect(r.lp).toBeLessThan(36000); expect(r.d).toBeLessThan(1e-6);
-  await page.reload(); await page.getByRole('button', { name: 'Untitled', exact: true }).click(); await expect(page.getByTestId('edit-window')).toBeVisible(); expect(await page.evaluate(() => daw.getSession().tracks.length)).toBe(2); await page.screenshot({ path: 'test-results/core.png' }); expect(errs).toEqual([]);
+  await page.reload(); await expect(page.getByTestId('edit-window')).toBeVisible(); expect(await page.evaluate(() => daw.getSession().tracks.length)).toBe(2); await page.screenshot({ path: 'test-results/core.png' }); expect(errs).toEqual([]);
 });
 
 test('64 stereo tracks stream without dropouts', async ({ page }) => {

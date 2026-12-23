@@ -2,7 +2,8 @@
 import { fxDef, formatParam } from '../../fx/registry';
 import { getSession, getUI, setUI, type UIState } from '../../model/store';
 import type { Session, Track } from '../../model/types';
-export const HEAD = 236, RUL = 19, SUB = 46, MINH = 22;
+/** width of the track headers, less on small screens */ export let HEAD = 236; const headFor = (w: number) => (w <= 540 ? 128 : w <= 768 ? 164 : w <= 1024 ? 200 : 236); if (typeof innerWidth === 'number') { HEAD = headFor(innerWidth); addEventListener('resize', () => { HEAD = headFor(innerWidth); }, true); }
+export const RUL = 19, SUB = 46, MINH = 22;
 export interface Row { track: Track; kind: 'main' | 'playlist' | 'lane'; key: string; pl: number; y: number; h: number; pinned: boolean }
 export const V = { scrollY: 0, w: 800, h: 400, preview: null as Session | null, ghost: null as null | { x0: number; x1: number; y: number; h: number }, live: [] as { p: number; v: number[] }[], recAt: 0 };
 const ls = new Set<() => void>(); export const onView = (f: () => void) => (ls.add(f), () => void ls.delete(f)); export const touch = () => ls.forEach(f => f());
@@ -13,6 +14,7 @@ export function rows(): Row[] { const s = shown(), u = getUI(); if (s === cS && 
 export const pinnedHeight = () => (rows(), pinH); export const contentHeight = () => { const r = rows().filter(x => !x.pinned).pop(); return r ? r.y + r.h : 0; };
 export const rowTop = (r: Row) => (r.pinned ? r.y : r.y - V.scrollY + pinH);
 export function rowAt(y: number): Row | null { for (const r of rows()) { const t = rowTop(r); if (y >= t && y < t + r.h && (r.pinned || y >= pinH)) return r; } return null; }
+/** Scrolls so a track's header is on screen */ export function showTrack(id: string) { const r = rows().find(x => x.track.id === id && x.kind === 'main'); if (!r || r.pinned) return; const room = V.h - pinnedHeight(); if (r.y < V.scrollY) setScrollY(r.y); else if (r.y + r.h > V.scrollY + room) setScrollY(r.y + Math.min(r.h, room) - room); }
 export function setScrollY(y: number) { const m = Math.max(0, contentHeight() - (V.h - pinnedHeight()) + 60); y = Math.max(0, Math.min(m, y)); if (y !== V.scrollY) { V.scrollY = y; touch(); } }
 export const xOf = (p: number, u: UIState = getUI()) => (p - u.scroll) / u.zoom, posOf = (x: number, u: UIState = getUI()) => Math.max(0, u.scroll + x * u.zoom);
 export function zoomTo(z: number, at?: number) { const u = getUI(), nz = Math.max(0.05, Math.min(200000, z)); const c = at ?? (u.selStart >= u.scroll && u.selStart <= u.scroll + V.w * u.zoom ? (u.selStart + u.selEnd) / 2 : u.scroll + (V.w * u.zoom) / 2), x = (c - u.scroll) / u.zoom; setUI({ zoom: nz, scroll: Math.max(0, c - x * nz) }); }
