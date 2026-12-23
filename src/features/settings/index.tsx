@@ -8,7 +8,7 @@ import { openPanel, registerPanel, registerSlot } from '../../ui/registry';
 import { ask } from '../../ui/controls';
 import { pickFile, saveText } from '../workspace/markers';
 // ---- remembered preferences
-const KEYS = ['click', 'clickGain', 'latencyHint', 'sinkId', 'preRoll', 'postRoll', 'follow', 'insertionFollows', 'mainFormat', 'subFormat', 'grid', 'nudge', 'contrast', 'meters', 'tips', 'size_right', 'size_bottom', 'mixHeight', 'countIn'];
+const KEYS = ['click', 'clickGain', 'clickSound', 'clickAccent', 'latencyHint', 'sinkId', 'preRoll', 'postRoll', 'follow', 'insertionFollows', 'mainFormat', 'subFormat', 'grid', 'nudge', 'contrast', 'meters', 'tips', 'size_right', 'size_bottom', 'mixHeight', 'countIn'];
 const ls = <T,>(k: string, d: T): T => { try { return JSON.parse(localStorage.getItem(k) ?? 'null') ?? d; } catch { return d; } }, put = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage unavailable */ } };
 setUI({ contrast: 'normal', meters: 'standard', tips: true, ...ls<Record<string, unknown>>('daw.prefs', {}) }); let lastP = ''; onUI(() => { const u = getUI(), o: Record<string, unknown> = {}; for (const k of KEYS) if (u[k] !== undefined) o[k] = u[k]; const j = JSON.stringify(o); if (j !== lastP) { lastP = j; put('daw.prefs', o); applyLook(); } }); function applyLook() { const d = document.documentElement.dataset; d.contrast = getUI().contrast; d.meters = getUI().meters; } applyLook();
 // ---- shortcuts

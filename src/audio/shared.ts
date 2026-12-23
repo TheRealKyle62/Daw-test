@@ -16,7 +16,7 @@ export type ToWorklet =
   | { t: 'init'; mod: WebAssembly.Module; ctrl: SharedArrayBuffer; state: SharedArrayBuffer; rec: SharedArrayBuffer }
   | { t: 'graph'; g: GraphSpec } | { t: 'rings'; rings: Record<string, { sab: SharedArrayBuffer; idx: number }> }
   | { t: 'param'; id: string; target: number; v: number } | { t: 'play'; gen: number; loop: LoopSpec; rec: boolean; punch?: [number, number]; countIn: number; recSrc?: RecSrc[] } | { t: 'stop' }
-  | { t: 'click'; on: boolean; beats: Float64Array; gain: number } | { t: 'note'; id: string; type: number; a: number; b: number }
+  | { t: 'click'; on: boolean; beats: Float64Array; gain: number; sound?: number; accent?: boolean; to?: string | null } | { t: 'note'; id: string; type: number; a: number; b: number }
   | { t: 'fxdata'; id: string; slot: number; pcm: Float32Array; ch: number } | { t: 'watch'; ids: string[] } | { t: 'reset' } | { t: 'mon'; m: MonSpec; /** bus id per cue output */ cues: (string | null)[]; /** feed the separate speaker outputs */ wide: boolean };
 export type FromWorklet = { t: 'ready' } | { t: 'viz'; gr: Record<string, number>; viz: Record<string, Float32Array>; inputs: number[]; bad?: string; mods?: Record<string, number> } | { t: 'error'; msg: string } | { t: 'latency'; samples: number; buses: number[]; strips: Record<string, [own: number, added: number, slot: number]> } | { t: 'script'; id: string; msg: string } | { t: 'bparam'; p: number[][] };
 export interface StreamTrack { id: string; clips: import('../model/types').Clip[] }

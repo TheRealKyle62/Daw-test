@@ -8,6 +8,7 @@ registerPanel({ id: 'record', title: 'Recording', component: RecordPanel, dock: 
 const mode = (id: rec.RecMode, title: string) => ({ id: `record.mode.${id}`, title, menu: 'Options', checked: () => rec.recMode() === id, when: () => !rec.isRecording(), run: async () => { if (id === 'destructive' && !(await confirmBox('Destructive recording', 'Punching in will permanently replace the audio inside existing clips and clear the undo history. Use it only when you are sure.', 'Turn on'))) return; setUI({ recMode: rec.recMode() === id ? 'normal' : id }); } });
 registerCommand(
   { id: 'transport.record', title: 'Record', menu: 'Options', keys: ['F12', 'Mod+Space', 'Numpad3'], checked: () => rec.isRecording(), run: () => rec.record() },
+  { id: 'record.capture', title: 'Capture audio already played', menu: 'Options', when: () => !rec.isRecording(), run: () => void rec.captureAudio() },
   { id: 'record.panel', title: 'Recording setup', menu: 'Setup', run: () => togglePanel('record') },
   mode('quick', 'QuickPunch'), mode('track', 'TrackPunch'), mode('destructive', 'Destructive recording'),
   { id: 'record.preroll', title: 'Pre-roll', menu: 'Options', keys: ['Mod+Shift+K'], checked: () => getUI().preRollOn, run: () => setUI({ preRollOn: !getUI().preRollOn }) },
