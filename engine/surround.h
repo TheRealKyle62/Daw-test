@@ -44,9 +44,9 @@ static void monitor(int n){ int want=nListen?3:monSrc>0?2:monMode==1&&busCh[0]>2
   if(monCur==3){memcpy(outL,lstL,n*4);memcpy(outR,lstR,n*4);} else if(monCur==2){foldBus(monSrc,srcM,n);if(monD.d)monD.run(outL,outR,outL,outR,n);} else if(monCur==1)bin.run(0,foldM[3],n);
   float to=want==monCur?1:0,g=monG; if(g!=1||to!=1){float d=(to-g)/n;for(int i=0;i<n;i++){g+=d;outL[i]*=g;outR[i]*=g;}monG=to;if(to==0)monCur=want;} if(!want&&!monCur&&monG==1){monOn=false;for(int s=0;s<MAXS;s++)if(S[s].lOn)monOn=true;} }
 // ---- a strip that plays from or into a wide bus
-static float laneAt(Lane*l,double t); static void setT(Strip&t,int k,float v);
+static float laneAt(Lane*l,double t); static void setB(Strip&t,int k,float v); static void modsRun(Strip&t,double tm,int lo,int hi); static void modsListen(Strip&t,int si,int n); static double modT=0;
 static void wideStrip(Strip&t,int si,double tp,int n,bool ap){ Wide&w=*t.w; int ni=fmtN[w.ifm],no=fmtN[w.ofm]; float*c[MAXCH]={inL[si],inR[si]}; for(int k=2;k<MAXCH;k++)c[k]=w.x[k-2]; auto pos=[](int k){return k>=40&&k<47;};
-  if(ap)for(Lane*l=t.lanes;l;l=l->next)if(l->target>=6&&!pos(l->target))setT(t,l->target,laneAt(l,tp+n)); 
+  if(ap)for(Lane*l=t.lanes;l;l=l->next)if(l->target>=6&&!pos(l->target))setB(t,l->target,laneAt(l,tp+n)); if(t.mods){modsListen(t,si,n);modsRun(t,modT-t.lat+n,6,40);modsRun(t,modT-t.lat+n,47,1<<30);}
   if(t.src==SRC_BUS||t.src==SRC_MASTER){for(int k=0;k<ni;k++){const double*b=busC(t.idx,k);for(int i=0;i<n;i++)c[k][i]=(float)b[i];}} else if(t.src==SRC_NONE){memset(c[0],0,n*4);memset(c[1],0,n*4);} else if(t.mono)memcpy(c[1],c[0],n*4); if(ni&1)memset(c[ni],0,n*4);
   if(t.in.d)t.in.run(c[0],c[1],c[0],c[1],n); for(int k=2;k<ni;k+=2)if(w.in[k/2-1].d)w.in[k/2-1].run(c[k],c[k+1],c[k],c[k+1],n); if(t.trim!=0){float g=db2lin(t.trim);for(int k=0;k<ni;k++)for(int i=0;i<n;i++)c[k][i]*=g;}
   static float tm[MAXB];
@@ -56,7 +56,7 @@ static void wideStrip(Strip&t,int si,double tp,int n,bool ap){ Wide&w=*t.w; int 
   for(int i=0;i<NSEND;i++)if(t.s[i].bus>=0&&t.s[i].pre)sendW(t,i,c,ni,n);
   static float la[MAXB],lb[MAXB]; auto tap=[&](int nc,int point){memset(la,0,n*4);memset(lb,0,n*4);for(int k=0;k<nc;k++){float p=w.lm[k],q=w.lm[MAXCH+k];if(p!=0)for(int i=0;i<n;i++)la[i]+=c[k][i]*p;if(q!=0)for(int i=0;i<n;i++)lb[i]+=c[k][i]*q;}listenTap(t,la,lb,n,point);}; if(t.lOn)tap(ni,2);
   float vd=t.vca>=0?S[t.vca].vcaDb:0; bool vm=t.vca>=0&&S[t.vca].vcaMute; static float s0[MAXB],s1[MAXB]; if(w.pan){memcpy(s0,c[0],n*4);memcpy(s1,c[1],n*4);} int ns=t.mono?1:2;
-  for(int q=0;q<n;q+=STEP){ int m=tmin((int)STEP,n-q); if(ap)for(Lane*l=t.lanes;l;l=l->next)if(l->target<6||pos(l->target))setT(t,l->target,laneAt(l,tp+q+m));  bool mu=t.mute>.5f||t.smute>.5f||vm; float g=mu?0:db2lin(t.vol+vd),kk=1.f/m;
+  for(int q=0;q<n;q+=STEP){ int m=tmin((int)STEP,n-q); if(ap)for(Lane*l=t.lanes;l;l=l->next)if(l->target<6||pos(l->target))setB(t,l->target,laneAt(l,tp+q+m)); if(t.mods){modsRun(t,modT-t.lat+q+m,0,6);modsRun(t,modT-t.lat+q+m,40,47);} bool mu=t.mute>.5f||t.smute>.5f||vm; float g=mu?0:db2lin(t.vol+vd),kk=1.f/m;
     if(w.pan){ if(w.dirty){w.dirty=false; if(ns==1)panCalc(w.ofm,t.sp,t.sp[0],w.P[0]);else{panCalc(w.ofm,t.sp,t.sp[0]-t.sp[6],w.P[0]);panCalc(w.ofm,t.sp,t.sp[0]+t.sp[6],w.P[1]);for(int k=0;k<no;k++)if(fmtS[w.ofm][k]==SLFE){w.P[0][k]*=.5f;w.P[1][k]*=.5f;}} }
       for(int k=0;k<no;k++){ float a1=g*w.P[0][k],b1=ns>1?g*w.P[1][k]:0; if(!w.init){w.g[0][k]=a1;w.g[1][k]=b1;} float a=w.g[0][k],b=w.g[1][k],da=(a1-a)*kk,db=(b1-b)*kk; float*o=c[k]; if(ns>1)for(int i=q;i<q+m;i++){a+=da;b+=db;o[i]=s0[i]*a+s1[i]*b;}else for(int i=q;i<q+m;i++){a+=da;o[i]=s0[i]*a;} w.g[0][k]=a1;w.g[1][k]=b1; } }
     else { if(!w.init)w.g[0][0]=g; float a0=w.g[0][0],da=(g-a0)*kk; for(int k=0;k<no;k++){float a=a0;for(int i=q;i<q+m;i++){a+=da;c[k][i]*=a;}} w.g[0][0]=g; }

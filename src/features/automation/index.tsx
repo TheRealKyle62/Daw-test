@@ -2,7 +2,9 @@ import { registerCommand } from '../../model/commands';
 import { edit, getSession, getUI, setUI, toast, useSession, useUI } from '../../model/store';
 import type { AutoMode } from '../../model/types';
 import { playhead } from '../../audio/engine';
-import { registerPanel, trackMenu } from '../../ui/registry';
+import { openPanel, registerPanel, trackMenu } from '../../ui/registry';
+import { Modulators } from './Modulators';
+export { addMod, canModulate, hasMod, modOf } from './Modulators';
 import { applyCapture, autoMatch, capture, captureCount, previewCount, setPreview, targets, writePreview, writeRange } from './recorder';
 import { paramSpec, thin, THIN, tolerance, TYPES, typeOf } from './lanes';
 export { baseValue, laneAt, paramSpec, valueAt } from './lanes';
@@ -28,7 +30,7 @@ registerCommand(
   { id: 'auto.suspendTrack', title: 'Suspend all automation on selected tracks', menu: 'Event', when: hasSel, run: () => { const on = !getSession().tracks.filter(t => sel().includes(t.id)).every(t => Object.values(t.auto).every(l => l.suspended)); forSel(on ? 'Suspend automation' : 'Resume automation', t => { for (const k in t.auto) t.auto[k].suspended = on; }); } },
   { id: 'auto.clear', title: 'Clear all automation on selected tracks', menu: 'Event', when: hasSel, run: () => forSel('Clear automation', t => { t.auto = {}; }) },
 );
-trackMenu.push('auto.suspendTrack', 'auto.clear');
+registerCommand({ id: 'auto.modulators', title: 'Modulators', menu: 'Track', run: () => openPanel('modulators') }); trackMenu.push('auto.suspendTrack', 'auto.clear', 'auto.modulators');
 const Cmd = ({ id, children, on, dis }: { id: string; children: string; on?: boolean; dis?: boolean }) => <button className="btn" aria-pressed={on} disabled={dis} onClick={() => void import('../../model/commands').then(c => c.runCommand(id))}>{children}</button>;
 function Panel() {
   const u = useUI(x => [x.autoThin ?? 'some', x.autoGlide ?? 200, !!x.autoPreview, x.autoRev, x.selTracks.length] as const); const sus = useSession(() => TYPES.map(suspended).join()).split(','); const modes = useSession(s => s.tracks.filter(t => sel().includes(t.id)).map(t => t.autoMode)); const m = new Set(modes);
@@ -39,4 +41,4 @@ function Panel() {
     <section className="col"><b>Suspend by type</b><div className="row" style={{ flexWrap: 'wrap' }}>{TYPES.map((t, i) => <button key={t} className="btn" aria-pressed={sus[i] === 'true'} onClick={() => suspendType(t)}>{t[0].toUpperCase() + t.slice(1)}</button>)}</div></section>
     <div className="form"><label htmlFor="at">Thinning</label><select id="at" className="field" value={u[0]} onChange={e => setUI({ autoThin: e.target.value })}>{Object.keys(THIN).map(k => <option key={k} value={k}>{k[0].toUpperCase() + k.slice(1)}</option>)}</select><label htmlFor="ag">Glide back over</label><div className="row"><input id="ag" type="number" className="field" min={0} max={5000} step={10} style={{ width: 80 }} value={u[1]} onChange={e => setUI({ autoGlide: Math.max(0, +e.target.value || 0) })} /> ms</div></div></div>;
 }
-registerPanel({ id: 'automation', title: 'Automation', component: Panel, dock: 'float', w: 440 });
+registerPanel({ id: 'automation', title: 'Automation', component: Panel, dock: 'float', w: 440 }, { id: 'modulators', title: 'Modulators', component: Modulators, dock: 'right' });

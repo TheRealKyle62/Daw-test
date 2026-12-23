@@ -7,7 +7,8 @@ export type AutoMode = 'off' | 'read' | 'touch' | 'latch' | 'touchlatch' | 'writ
 export type Curve = 'linear' | 'hold' | 's' | 'exp';
 export interface FrameRate { num: number; den: number; drop: boolean }
 /** `t` ticks from clip start, `d` ticks long, pitch 0-127, velocity 1-127 */
-export interface Note { id: ID; t: number; d: number; p: number; v: number; mute?: boolean; prob?: number }
+export interface ExprPoint { t: number; v: number } export type ExprKey = 'bend' | 'press' | 'timbre';
+export interface Note { id: ID; t: number; d: number; p: number; v: number; mute?: boolean; prob?: number; /** per-note expression, see model/expr.ts */ expr?: Partial<Record<ExprKey, ExprPoint[]>> }
 /** cc 0-127, or 128 = pitch bend (-1..1), 129 = channel pressure (0..1). cc values 0-127 */
 export interface CC { t: number; cc: number; v: number }
 export interface Fade { len: number; shape: FadeShape }

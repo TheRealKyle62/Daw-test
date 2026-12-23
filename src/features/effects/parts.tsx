@@ -4,7 +4,7 @@ import { fxDef } from '../../fx/registry';
 import { edit, getSession, trackOf } from '../../model/store';
 import type { Insert, Track } from '../../model/types';
 import { ParamControl, showMenu } from '../../ui/controls';
-import { move, release, setParam, shown, touch } from '../automation';
+import { modOf, move, release, setParam, shown, touch } from '../automation';
 import { paramMenu } from '../mixer/widgets';
 import { TEMPO } from './defs';
 import './effects.css';
@@ -13,7 +13,7 @@ export const idx = (fx: string, name: string) => fxDef(fx)!.params.findIndex(p =
 export const key = (i: Insert, n: number) => `fx.${i.id}.${n}`;
 export const val = (v: VP, n: number) => shown(v.track, key(v.insert, n)) ?? fxDef(v.insert.fx)!.params[n].def;
 /** One parameter by index or name, wired to automation, undo and groups */
-export function P({ v, n, label }: { v: VP; n: number | string; label?: string }) { const i = typeof n === 'number' ? n : idx(v.insert.fx, n), d = fxDef(v.insert.fx)!.params[i], k = key(v.insert, i), t = v.track; return <div onContextMenu={e => { e.preventDefault(); e.stopPropagation(); showMenu(e.clientX, e.clientY, paramMenu(t.id, k)); }}><ParamControl def={d} label={label} value={shown(t, k)} onStart={() => touch(t.id, k)} onLive={x => move(t.id, k, x)} onChange={x => setParam(t.id, k, x)} onEnd={() => release(t.id, k)} /></div>; }
+export function P({ v, n, label }: { v: VP; n: number | string; label?: string }) { const i = typeof n === 'number' ? n : idx(v.insert.fx, n), d = fxDef(v.insert.fx)!.params[i], k = key(v.insert, i), t = v.track; return <div onContextMenu={e => { e.preventDefault(); e.stopPropagation(); showMenu(e.clientX, e.clientY, paramMenu(t.id, k)); }}><ParamControl def={d} mod={modOf(t, k)} label={label} value={shown(t, k)} onStart={() => touch(t.id, k)} onLive={x => move(t.id, k, x)} onChange={x => setParam(t.id, k, x)} onEnd={() => release(t.id, k)} /></div>; }
 export const Ps = ({ v, names }: { v: VP; names: (string | number)[] }) => <div className="grp">{names.map(n => <P key={n} v={v} n={n} />)}</div>;
 /** All settings, minus the tempo that follows the session and anything the sync switch makes irrelevant */
 export function TempoGrid(v: VP) { const d = fxDef(v.insert.fx)!, sy = d.params.findIndex(p => /sync$/i.test(p.name)), on = sy >= 0 && val(v, sy) > 0.5; return <div className="fxv"><div className="grp" style={{ paddingTop: 2 }}>{d.params.map((p, n) => p.name === TEMPO || (sy >= 0 && (on ? /^(LFO )?rate$|^time/i.test(p.name) : /note/i.test(p.name))) ? null : <P key={n} v={v} n={n} />)}</div></div>; }

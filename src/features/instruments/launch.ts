@@ -21,7 +21,7 @@ export function toSlot(s: Session, c0: Clip): Slot { const c = plain(c0), unit =
 export interface Seg { id: ID; scene: ID; slot: Slot; t: number; /** Infinity while it runs */ end: number }
 /** holes: where the launcher has taken the track over from the timeline */
 export interface Perf { segs: Seg[]; holes: [number, number][] }
-const LONG = 24 * 3600 * 192000;
+const LONG = 2 ** 30;
 /** The clip a launched slot amounts to. Notes are laid out only as far as `until`, so an endless loop stays cheap. */
 export function segClip(s: Session, g: Seg, until: number): Clip | null { const k = g.slot, unit = k.ticks ? Math.max(1, tickToSample(s, sampleToTick(s, g.t) + k.ticks) - g.t) : k.clip.length; let len = g.end - g.t; if (!k.loop) len = Math.min(len, unit); else if (k.ticks) len = Math.min(len, Math.max(1, Math.ceil((until - g.t) / unit)) * unit); else len = Math.min(len, LONG); if (len < 1) return null; return { ...k.clip, id: g.id, start: g.t, length: len, loopLen: k.loop && len > unit ? unit : undefined }; }
 /** A track's clips with its performance over the top */

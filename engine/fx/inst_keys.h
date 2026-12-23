@@ -8,7 +8,7 @@ struct FM6:Poly<FVoice,16>{ float P[64]={}; AdsrC c[6]; Smooth vol; Half hl; Ads
   // bit masks: mod[a][i] = operators feeding operator i; car[a] = operators heard
   static const unsigned char mod[12][6],car[12]; FM6(){vol.time(10);gate.set(1,1,1,5000);}
   void param(int i,float x)override{ if(i<0||i>=64)return; P[i]=x; if(i<48){int o=i/8,k=i%8;if(k>=3&&k<=6)c[o].set(P[o*8+3],P[o*8+4],pct(P[o*8+5]),P[o*8+6]);} else if(i==54)vol.set(db2lin(x)*.35f); }
-  void reset()override{Poly::reset();hl=Half();}
+  void reset()override{Poly::reset();hl=Half();lf=0;vol.snap();}
   void begin(FVoice&x,int,float)override{ for(int i=0;i<6;i++){x.ph[i]=0;x.o[i]=0;x.e[i].clear();x.e[i].on();} x.fb=x.fb2=0;x.fade=0; }
   void render(float*L,float*R,int n)override{ int al=clampv((int)P[48],0,11); const unsigned char*M=mod[al]; int C=car[al],nc=__builtin_popcount(C); float fbk=pct(P[49])*.35f,cn=1/fsqrt((float)nc),br=fexp2((P[53]-50)/25.f);
     for(int at=0;at<n;){ int m=tmin(16,n-at); static float t[32]; memset(t,0,sizeof t); lf+=P[50]*m/SR;lf-=ffloor(lf); float lo=fsin1(lf); for(auto&x:v){ if(!x.live())continue; if(!x.gate&&!x.held&&!x.dying)for(auto&e:x.e)e.off(); x.fade+=m; float vb=pct(P[51])*.5f+wheel*.5f; float f=mtof(x.note+lo*vb+bend*P[55])/(2*SR); float in[6],lv[6]; for(int i=0;i<6;i++){ in[i]=f*P[i*8]*fexp2(P[i*8+1]/1200); float l=pct(P[i*8+2]); l=l*l; if(!(C>>i&1))l*=br; lv[i]=l*(1-pct(P[i*8+7])*(1-x.vel)); if(in[i]>.24f)lv[i]*=tmax(0.f,1-(in[i]-.24f)*20); } bool any=false; float am=1-pct(P[52])*.5f*(1+lo);
@@ -19,7 +19,7 @@ const unsigned char FM6::mod[12][6]={{2,4,8,16,32,0},{2,4,0,16,32,0},{2,0,8,0,32
 const unsigned char FM6::car[12]={1,9,21,17,25,13,31,29,9,1,61,63};
 // Electric piano: struck tine and tone bar into a non-linear pickup
 struct EVoice:VoiceBase{ float p=0,q=0,t=0,b=0,hp=0,lx=0; };
-struct EPiano:Poly<EVoice,24>{ float P[12]={}; AdsrC ae; Smooth vol; float tr=0; EPiano(){vol.time(10);ae.set(1,100,1,120);}
+struct EPiano:Poly<EVoice,24>{ float P[12]={}; AdsrC ae; Smooth vol; float tr=0; EPiano(){vol.time(10);ae.set(1,100,1,120);} void reset()override{Poly::reset();tr=0;vol.snap();}
   void param(int i,float x)override{ if(i<0||i>=12)return;P[i]=x; if(i==3)ae.set(1,100,1,x); if(i==9)vol.set(db2lin(x)*.6f); } void begin(EVoice&x,int,float)override{x.p=x.q=x.t=0;x.hp=x.lx=0;}
   void render(float*L,float*R,int n)override{ float dr=1+pct(P[8])*pct(P[8])*12,dn=1/fsqrt(dr); for(int i=0;i<n;i+=0){ int m=tmin(16,n-i); static float s[16]; memset(s,0,64); for(auto&x:v){ if(!x.live())continue; float f=mtof(x.note+bend*2)/SR,hard=pct(P[0]),vl=x.vel*x.vel; float dt60=pct(P[2])*14*fexp2(-(x.note-48)/22.f)+.4f; float kd=fexp2(-9.97f/(dt60*SR)); (void)kd; float rat=x.note>84?3.f:x.note>72?7.f:14.f; if(f*rat>.45f)rat=1; float off=.05f+pct(P[4])*.45f; for(int j=0;j<m;j++){ float a=fexp2(-9.97f*x.t/dt60)*(.25f+.75f*vl),ti=fexp2(-x.t*26)*pct(P[1])*(.15f+hard*vl)*.9f; float w=fsin1(x.p)*a+fsin1(x.q)*ti*a*.35f; float d=w*(.6f+hard*.5f)+off; float y=d*(1.5f-.5f*d*d*.6f)*.6f+fsin1(x.p+ti*fsin1(x.q)*.3f)*a*.25f; float h=y-x.lx+.9985f*x.hp;x.lx=y;x.hp=h; float at=x.t*SR; s[j]+=h*ae.run(x.amp)*(at<64?at/64:1); x.p+=f;if(x.p>=1)x.p-=1;x.q+=f*rat;if(x.q>=1)x.q-=ffloor(x.q); x.t+=1/SR; } if(x.t>dt60*1.3f&&!x.dying)x.kill(); }
       for(int j=0;j<m;j++){ float y=s[j]; if(dr>1.001f)y=ftanh(y*dr)*dn; tr+=P[5]/SR;if(tr>=1)tr-=1; float u=fsin1(tr)*pct(P[6]),st=pct(P[7]); float g=vol.next()*expr; L[i+j]+=y*g*(1+(u-pct(P[6]))*.5f);R[i+j]+=y*g*(1+((u*(1-2*st))-pct(P[6]))*.5f); } i+=m; } } };
@@ -27,7 +27,7 @@ struct EPiano:Poly<EVoice,24>{ float P[12]={}; AdsrC ae; Smooth vol; float tr=0;
 struct OVoice:VoiceBase{ float ph[9],pt=0,clk=0,pp=0; bool perc=false; };
 struct Organ:Poly<OVoice,24>{ float P[24]={}; AdsrC ae; Smooth vol,d[9]; Rng rng; float vp=0,hs=.8f,hp=0,bs=.7f,bp=0; DelayLine vb,hl; float lo=0; Biquad nl; Organ(){vol.time(10);for(auto&x:d)x.time(15);vb.init(512);hl.init(1024);ae.set(1.5f,10,1,12);nl.set(.05,.1,.05,1,-1.2,.4);}
   void param(int i,float x)override{ if(i<0||i>=24)return;P[i]=x; if(i<9)d[i].set(x<=0?0:db2lin((x-8)*3)); if(i==19)vol.set(db2lin(x)*.3f); }
-  void reset()override{Poly::reset();vb.clear();hl.clear();lo=0;}
+  void reset()override{Poly::reset();vb.clear();hl.clear();lo=vp=hp=bp=0;rng=Rng();vol.snap();for(auto&x:d)x.snap();}
   void begin(OVoice&x,int n,float)override{ bool any=false;for(auto&y:v)if(&y!=&x&&y.live()&&y.gate)any=true; x.perc=!any;x.pt=0;x.pp=0;x.clk=1;for(int i=0;i<9;i++){float q=n*.137f+i*.31f;x.ph[i]=q-ffloor(q);} }
   void render(float*L,float*R,int n)override{ static const float rt[9]={.5f,1.5f,1,2,3,4,5,6,8}; bool pc=P[9]>.5f; float ph=P[10]>.5f?3:2,pd=P[11]>.5f?.2f:.6f; int spd=(int)P[14]; float ht=spd==0?0:spd==1?.8f:6.6f,bt=spd==0?0:spd==1?.7f:5.7f; float dr=1+pct(P[17])*pct(P[17])*14,dn=1/fsqrt(dr),dep=pct(P[15]);
     for(int i=0;i<n;i++){ float y=0; float g[9];for(int k=0;k<9;k++)g[k]=d[k].next(); for(auto&x:v){ if(!x.live())continue; float f=mtof(x.note+bend*2)/SR; float s=0; for(int k=0;k<9;k++){ float q=f*rt[k];while(q>.12f*(48000/SR)*1.05f)q*=.5f; if(g[k]>0)s+=fsin1(x.ph[k])*g[k]; x.ph[k]+=q;if(x.ph[k]>=1)x.ph[k]-=1; } if(pc&&x.perc){s+=fsin1(x.pp)*fexp2(-9.97f*x.pt/(pd*2.2f))*pct(P[12])*1.2f;x.pp+=f*ph;if(x.pp>=1)x.pp-=1;x.pt+=1/SR;} if(x.clk>.001f){s+=rng.bi()*x.clk*pct(P[13])*.5f;x.clk*=.994f;} y+=s*ae.run(x.amp); }
