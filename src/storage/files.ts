@@ -3,7 +3,7 @@
 export const root = () => navigator.storage.getDirectory();
 export async function dir(path: string, create = true) { let d = await root(); for (const p of path.split('/').filter(Boolean)) d = await d.getDirectoryHandle(p, { create }); return d; }
 const split = (p: string) => { const i = p.lastIndexOf('/'); return [p.slice(0, Math.max(i, 0)), p.slice(i + 1)] as const; };
-export async function writeFile(path: string, data: BufferSource | Blob | string) { const [d, n] = split(path); const f = await (await dir(d)).getFileHandle(n, { create: true }); const w = await f.createWritable(); await w.write(data as any); await w.close(); }
+export async function writeFile(path: string, data: BufferSource | Blob | string) { const [d, n] = split(path); const f = await (await dir(d)).getFileHandle(n, { create: true }); try { const w = await f.createWritable(); await w.write(data as any); await w.close(); } catch (e) { throw (e as Error).name === 'QuotaExceededError' ? new Error('This browser has run out of storage space. Delete old sessions or unused audio, then try again') : e; } }
 export async function readFile(path: string): Promise<File | null> { try { const [d, n] = split(path); return await (await (await dir(d, false)).getFileHandle(n)).getFile(); } catch { return null; } }
 export async function removePath(path: string) { try { const [d, n] = split(path); await (await dir(d, false)).removeEntry(n, { recursive: true }); } catch { /* already gone */ } }
 export async function list(path: string): Promise<{ name: string; kind: string }[]> { try { const out = []; for await (const [name, h] of (await dir(path, false)) as any) out.push({ name, kind: h.kind }); return out; } catch { return []; } }
