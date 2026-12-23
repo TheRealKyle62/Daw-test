@@ -25,7 +25,7 @@ test('velocity: drag one note while another is selected', async ({ page }) => {
 });
 
 test('arrows with nothing selected stay in the roll, another MIDI track takes it over, J K L work inside', async ({ page }) => {
-  const errs = await start(page); await page.getByTestId('piano-grid').focus(); await page.keyboard.press('Escape'); await page.keyboard.press('ArrowUp'); await expect(page.getByTestId('piano-grid')).toBeVisible(); expect(await sel(page)).toEqual(['a']); await page.keyboard.press('ArrowUp'); expect((await note(page, 'a'))![2]).toBe(61);
+  const errs = await start(page); await page.getByTestId('piano-grid').focus(); await page.keyboard.press('Escape'); await page.keyboard.press('Control+x'); await expect(page.getByText('Select some notes to cut first')).toBeVisible(); await page.keyboard.press('ArrowUp'); await expect(page.getByTestId('piano-grid')).toBeVisible(); expect(await sel(page)).toEqual(['a']); await page.keyboard.press('ArrowUp'); expect((await note(page, 'a'))![2]).toBe(61);
   await page.keyboard.press('l'); await expect.poll(() => page.evaluate(() => daw.engine.isPlaying())).toBe(true); await page.keyboard.press('k'); await expect.poll(() => page.evaluate(() => daw.engine.isPlaying())).toBe(false);
   await page.locator('[data-track]').nth(1).getByText('Bass', { exact: true }).click(); await expect(page.getByTestId('piano-roll')).toContainText('Bass: Bass'); await page.getByTestId('piano-roll').getByRole('button', { name: 'Fit', exact: true }).click(); await page.waitForTimeout(100); const y = await pt(page, 0, 40), g = (await page.getByTestId('piano-grid').boundingBox())!; expect(y.y).toBeGreaterThan(g.y); expect(y.y).toBeLessThan(g.y + g.height); expect(errs).toEqual([]);
 });
