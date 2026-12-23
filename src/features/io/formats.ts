@@ -1,0 +1,8 @@
+// What a bounce can write, shared by the dialog and the worker.
+import type { LoudnessResult } from './loudness'; import type { Depth, Dither, WavMeta } from './wav';
+export type Kind = 'wav' | 'aiff' | 'flac' | 'mp3' | 'm4a' | 'opus'; export interface Format { kind: Kind; bits: Depth; /** 0 keeps the session rate */ rate: number; kbps: number; /** AIFF files end in .aif unless this says otherwise */ ext?: 'aiff' }
+export const extOf = (f: { kind: Kind; ext?: string }) => (f.kind === 'aiff' ? f.ext ?? 'aif' : f.kind);
+/** Float files keep levels over 0 dBFS. Everything else cuts them off. */ export const canClip = (f: Format) => !((f.kind === 'wav' || f.kind === 'aiff') && f.bits === 32);
+export interface Norm { mode: 'none' | 'peak' | 'loudness'; target: number; ceiling: number }
+export interface ExportJob { src: string; skip: number; frames: number; /** when set, frames past this are kept only while audible */ body?: number; sr: number; mono: boolean; /** channels in src, 2 when missing */ ch?: number; /** WAV speaker mask, set for surround files */ mask?: number; /** loudness weight per channel */ weights?: number[]; formats: Format[]; out: string[]; norm: Norm; /** dB added when the level is otherwise left alone */ trim?: number; /** measure and stop */ only?: boolean; /** a finished measuring pass, so it isn't repeated */ known?: ExportReport; dither: Dither; meta: WavMeta & { timeRef: number; tags: Record<string, string>; art?: { data: Uint8Array; mime: string }; ixml?: string; loopAll?: boolean } }
+export interface ExportReport { before: LoudnessResult; gainDb: number; integrated: number; truePeak: number; samplePeak: number; range: number; frames: number; limitedByPeak: boolean; clipped: number }
