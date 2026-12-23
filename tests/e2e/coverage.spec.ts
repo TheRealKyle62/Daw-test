@@ -47,3 +47,7 @@ test('effects process several clips in one go, and one undo brings them all back
 test('an inactive track is silent and keeps its settings', async ({ page }) => {
   await fresh(page); const { track } = await tone(page, 0.3); const pk = () => page.evaluate(async () => { const [o] = await daw.engine.renderOffline({ start: 0, end: 24000 }); return o[0].reduce((a: number, b: number) => Math.max(a, Math.abs(b)), 0); }); await page.evaluate(t => { daw.edit('v', (s: any) => { s.tracks[0].volume = -6; }); daw.setUI({ selTracks: [t] }); void daw.runCommand('track.inactive'); }, track); expect(await pk()).toBe(0); await page.evaluate(() => daw.runCommand('track.inactive')); expect(await pk()).toBeCloseTo(0.3 * 10 ** -0.3, 2);
 });
+test('moving the playhead while audio is starting leaves the speaker controls working', async ({ page }) => {
+  const errs: string[] = []; page.on('pageerror', e => errs.push(e.message)); await fresh(page); await tone(page, 0.3, 'Tone', 6); await page.evaluate(async () => { const p = daw.engine.startAudio(); for (let i = 0; i < 40; i++) { daw.engine.locate(i * 100); await new Promise(r => setTimeout(r, 3)); } await p; await daw.engine.play({ from: 0 }); }); const lev = () => page.evaluate(async () => { await new Promise(r => setTimeout(r, 350)); const M = await import('/src/features/mixer/monitor.tsx' as any); return M.monitorLevel(); });
+  const full = await lev(); expect(full).toBeGreaterThan(0.1); await page.evaluate(() => daw.runCommand('mon.mute')); expect(await lev()).toBeLessThan(0.001); expect(errs).toEqual([]);
+});
