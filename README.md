@@ -44,3 +44,7 @@ Not covered by any test: how it sounds to a person, real audio interfaces, real 
 - [How it works](docs/ARCHITECTURE.md)
 - [Rules for adding to it](docs/CONTRACTS.md)
 - [Third-party code and licences](THIRD-PARTY.md)
+
+## Licence
+
+[MIT](LICENSE): use it, change it and share it, as long as the licence notice stays with it. Code from other people keeps its own terms, listed in [THIRD-PARTY.md](THIRD-PARTY.md).

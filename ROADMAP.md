@@ -42,7 +42,6 @@ A tick means the feature works and links to the automated test that covers it. T
 - **Transcription and stem separation.** Need a licensed model small enough to run locally
 - **ADM BWF export and translations.** Not started
 - **Partly there.** The six 🟡 items in the feature list each say what is missing
-- **A licence for this project.** Not chosen yet. The outside code it uses is listed in [THIRD-PARTY.md](THIRD-PARTY.md)
 
 ### Checked by machine, not by a person
 
