@@ -35,7 +35,7 @@ Set `CHROME` to your Chrome path if the browser tests can't find it.
 
 Every ✅ in the [feature list](docs/FEATURES.md) links to the test behind it, and `python3 scripts/status.py --check` fails if one is missing. GitHub Actions builds the C++ engine from source, then runs the unit tests and the tests in Chrome.
 
-Not covered by any test: how it sounds to a person, real audio interfaces, real MIDI and control hardware, Safari and Firefox.
+Not covered by any test: how it sounds to a person, real audio interfaces, real MIDI and control hardware, Safari on a real Mac or iPhone, and Firefox.
 
 ## More
 

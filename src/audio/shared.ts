@@ -22,6 +22,6 @@ export type FromWorklet = { t: 'ready' } | { t: 'viz'; gr: Record<string, number
 export interface StreamTrack { id: string; clips: import('../model/types').Clip[] }
 export type ToStream =
   | { t: 'init'; ctrl: SharedArrayBuffer; rec: SharedArrayBuffer } | { t: 'tracks'; sr: number; tracks: StreamTrack[]; media: Record<string, { file: string; channels: number; length: number }> }
-  | { t: 'prepare'; gen: number; loop: LoopSpec } | { t: 'halt' } | { t: 'loop'; at: number; loop: LoopSpec }
+  | { t: 'prepare'; gen: number; loop: LoopSpec } | { t: 'halt' } | { t: 'quit' } | { t: 'loop'; at: number; loop: LoopSpec }
   | { t: 'recStart'; files: { file: string; chans: number[] }[] } | { t: 'recStop' } | { t: 'closeFile'; file: string };
 export type FromStream = { t: 'rings'; rings: Record<string, { sab: SharedArrayBuffer; idx: number }> } | { t: 'prepared'; gen: number } | { t: 'recDone'; samples: number } | { t: 'recLost'; samples: number } | { t: 'closed'; file: string } | { t: 'error'; msg: string };

@@ -12,7 +12,7 @@ import { frameAt, hitAt, speedOf } from './frames';
 import * as player from './player';
 import * as view from './view';
 import * as exp from './export';
-registerPanel({ id: 'video', title: 'Video', component: VideoPanel, dock: 'float', w: 520, h: 360 }, { id: 'video-docked', title: 'Video (docked)', component: VideoPanel, dock: 'right' });
+registerPanel({ id: 'video', title: 'Video', component: VideoPanel, dock: 'float', keep: true, w: 520, h: 360 }, { id: 'video-docked', title: 'Video (docked)', component: VideoPanel, dock: 'right' });
 try { const o = JSON.parse(localStorage.getItem('daw.video.overlay') || 'null'); if (o) setUI({ videoOverlay: o }); } catch { /* storage unavailable */ }
 /** the selected video clip, or the one under the cursor, or the only one */
 const target = (): Clip | null => { const s = getSession(); return selectedVideo() ?? hitAt(s, playhead())?.clip ?? s.tracks.filter(t => t.type === 'video').flatMap(clipsOf)[0] ?? null; }; const has = () => getSession().tracks.some(t => t.type === 'video' && clipsOf(t).length > 0); const need = () => { const c = target(); if (!c) throw new Error('select a video clip first'); return c; };

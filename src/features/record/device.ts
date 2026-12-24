@@ -1,5 +1,5 @@
 // Audio input: opening a device with all voice processing off, and checking what the browser really gave us.
-import { audioContext, onEngine, startAudio, workletNode } from '../../audio/engine';
+import { audioContext, soundKind, onEngine, startAudio, workletNode } from '../../audio/engine';
 import { getUI, onUI, setUI } from '../../model/store';
 export interface InputInfo { label: string; deviceId: string; channels: number; rate: number; contextRate: number; processing: { echoCancellation: boolean; noiseSuppression: boolean; autoGainControl: boolean }; reportedLatencyMs: number | null; warnings: string[] }
 let stream: MediaStream | null = null, source: MediaStreamAudioSourceNode | null = null, bound: AudioWorkletNode | null = null, info: InputInfo | null = null; const ls = new Set<() => void>();
@@ -17,11 +17,11 @@ function describe(s: MediaStream, rate: number): InputInfo {
 function connect() { const c = audioContext(), n = workletNode(); if (!stream || !c || !n || bound === n) return; source?.disconnect(); source = c.createMediaStreamSource(stream); source.connect(n, 0, 0); bound = n; info = describe(stream, c.sampleRate); emit(); }
 /** Opens an input. Pass a stream to use it instead of a device (used for virtual loopback). */
 export async function openInput(deviceId = preferredInput(), given?: MediaStream): Promise<InputInfo> {
-  await startAudio(); const off = { echoCancellation: false, noiseSuppression: false, autoGainControl: false }; let s = given;
-  if (!s) { const base = { ...off, channelCount: { ideal: 8 }, sampleRate: { ideal: audioContext()!.sampleRate }, latency: { ideal: 0 } } as MediaTrackConstraints; try { s = await navigator.mediaDevices.getUserMedia({ audio: { ...base, ...(deviceId && { deviceId: { exact: deviceId } }) } }); } catch (e) { const n = (e as Error).name; if (deviceId && n === 'OverconstrainedError') s = await navigator.mediaDevices.getUserMedia({ audio: base }); else throw new Error(n === 'NotAllowedError' ? 'the browser was not given permission to use an input. Allow the microphone in the address bar' : n === 'NotFoundError' ? 'no audio input was found' : (e as Error).message); } }
-  closeInput(); stream = s; const id = s.getAudioTracks()[0].getSettings().deviceId; if (!given && id) setPref('daw.input', id); s.getAudioTracks()[0].addEventListener('ended', () => { if (stream === s) { closeInput(); } }); connect(); setUI({ inputOpen: true }); return info!;
+  await startAudio(); if (!given) soundKind(true); const off = { echoCancellation: false, noiseSuppression: false, autoGainControl: false }; let s = given;
+  if (!s) { const base = { ...off, channelCount: { ideal: 8 }, sampleRate: { ideal: audioContext()!.sampleRate }, latency: { ideal: 0 } } as MediaTrackConstraints; try { s = await navigator.mediaDevices.getUserMedia({ audio: { ...base, ...(deviceId && { deviceId: { exact: deviceId } }) } }); } catch (e) { const n = (e as Error).name; if (deviceId && n === 'OverconstrainedError') s = await navigator.mediaDevices.getUserMedia({ audio: base }); else { soundKind(!!stream); throw new Error(n === 'NotAllowedError' ? 'the browser was not given permission to use an input. Allow the microphone in the address bar' : n === 'NotFoundError' ? 'no audio input was found' : (e as Error).message); } } }
+  closeInput(); soundKind(true); stream = s; const id = s.getAudioTracks()[0].getSettings().deviceId; if (!given && id) setPref('daw.input', id); s.getAudioTracks()[0].addEventListener('ended', () => { if (stream === s) { closeInput(); } }); connect(); setUI({ inputOpen: true }); return info!;
 }
-export function closeInput() { source?.disconnect(); source = null; bound = null; stream?.getTracks().forEach(t => t.stop()); stream = null; info = null; setUI({ inputOpen: false }); emit(); }
+export function closeInput() { source?.disconnect(); source = null; bound = null; stream?.getTracks().forEach(t => t.stop()); stream = null; info = null; soundKind(false); setUI({ inputOpen: false }); emit(); }
 /** The connection recordings come through. Calibration has to measure this one: a second connection to the same device can wait a different time */ export const inputNode = () => source;
 /** The open input, for talkback */ export const inputStream = () => stream; export const inputOpen = () => !!stream && stream.active;
 onEngine('viz', () => { if (stream && bound !== workletNode()) connect(); });

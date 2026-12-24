@@ -45,6 +45,9 @@ export function formatTime(s: Session, smp: number, f: TimeFormat): string {
   if (f === 'feet') { const n = sampleToFrame(s.frameRate, s.sampleRate, smp); return `${Math.floor(n / 16)}+${pad(n % 16)}`; }
   const ms = Math.round((Math.abs(smp) / s.sampleRate) * 1000); return `${smp < 0 ? '-' : ''}${Math.floor(ms / 60000)}:${pad((ms / 1000) % 60)}.${pad(ms % 1000, 3)}`;
 }
+/** Nothing can be placed later than this many hours in */ export const MAX_HOURS = 24;
+/** Why a typed position can't be used, or null if it can */
+export const timeProblem = (s: Session, t: number | null): string | null => (t == null || !Number.isFinite(t) ? 'That isn’t a position in this format' : t < 0 ? 'That is before the start of the session' : t > MAX_HOURS * 3600 * s.sampleRate ? `That is ${Math.round(t / s.sampleRate / 3600).toLocaleString('en-GB')} hours in. Sessions stop at ${MAX_HOURS} hours` : null);
 export function parseTime(s: Session, text: string, f: TimeFormat): number | null {
   const x = text.trim(); if (!x) return null;
   if (f === 'samples') { const n = Number(x.replace(/[,\s]/g, '')); return Number.isFinite(n) ? Math.round(n) : null; }

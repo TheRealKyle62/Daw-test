@@ -1,6 +1,8 @@
 // Media files are raw interleaved 32-bit float at the session rate, stored in the browser's private file system.
 // Raw audio has no header to repair, so a recording survives a crash up to its last write.
-export const root = () => navigator.storage.getDirectory();
+import './writable';
+export const NO_STORE = 'this browser isn’t letting the page store files, which is usual in a private tab. Open the page in an ordinary tab instead';
+export const root = async () => { try { return await navigator.storage.getDirectory(); } catch (e) { console.warn(e); throw new Error(NO_STORE); } };
 export async function dir(path: string, create = true) { let d = await root(); for (const p of path.split('/').filter(Boolean)) d = await d.getDirectoryHandle(p, { create }); return d; }
 const split = (p: string) => { const i = p.lastIndexOf('/'); return [p.slice(0, Math.max(i, 0)), p.slice(i + 1)] as const; };
 export async function writeFile(path: string, data: BufferSource | Blob | string) { const [d, n] = split(path); const f = await (await dir(d)).getFileHandle(n, { create: true }); try { const w = await f.createWritable(); await w.write(data as any); await w.close(); } catch (e) { /* Chrome sometimes reports a full disk as a broken pipe, so look at the space too */ const q = await navigator.storage.estimate().catch(() => null), size = typeof data === 'string' ? data.length : data instanceof Blob ? data.size : data.byteLength, full = !!q?.quota && q.quota - (q.usage ?? 0) < size * 1.1; throw (e as Error).name === 'QuotaExceededError' || full || /data pipe/i.test((e as Error).message) ? new Error('This browser has run out of storage space. Delete old sessions or unused audio, then try again') : e; } }

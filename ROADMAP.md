@@ -49,7 +49,7 @@ A tick means the feature works and links to the automated test that covers it. T
 - MIDI input, MIDI clock and Mackie Control were tested with simulated messages, never real hardware
 - Effects and instruments were measured. Nobody has judged how they sound
 - The Wwise import file follows the documented layout. It hasn't been opened in Wwise
-- Tests ran in Chrome on Linux. Firefox and Safari haven't been tried
+- Tests run in Chrome on Linux. The demo was also played by hand in WebKitGTK, which shares Safari’s engine. Firefox and real Safari haven’t been tried
 - The endurance tests in this plan (10 minutes on every change, an hour per phase) haven't been run
 
 ### Known limits
