@@ -9,3 +9,4 @@ store.setUI({ home: true, theme });
 /** Scripting and test access from the browser console */
 expose('daw', { ...store, ...commands, ...factory, ...storage, ...importer, engine, time, fx, ui });
 createRoot(document.getElementById('root')!).render(<App />);
+void import('./storage/session').then(m => m.sweepTemp()).catch(() => {});

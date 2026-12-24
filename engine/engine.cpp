@@ -39,7 +39,7 @@ EX(fx_event) void fx_event(int h,int t,int a,float b,int off){ if(okF(h))F[h]->e
 EX(fx_data) void fx_data(int h,int slot,const float*p,int len,int ch){ if(okF(h))F[h]->data(slot,p,len,ch); }
 EX(fx_gr) float fx_gr(int h){ return okF(h)?F[h]->gr:0; }
 static int vlen; EX(fx_viz) float* fx_viz(int h){ vlen=0; return okF(h)?F[h]->viz(&vlen):0; } EX(fx_viz_len) int fx_viz_len(){return vlen;}
-EX(fx_process) void fx_process(int h,float*L,float*R,float*a,float*b,int n){ if(okF(h))F[h]->process(L,R,a,b,n); } // direct access for offline clip processing and tests
+EX(fx_process) void fx_process(int h,float*L,float*R,float*a,float*b,int n){ if(okF(h)&&n>0)F[h]->process(L,R,a,b,n); } // direct access for offline clip processing and tests
 // graph
 EX(strip_set) void strip_set(int s,int src,int idx,int out,int vca,int mono,int lat,int inDelay,int outDelay){ if(!okS(s))return; if((src==SRC_BUS||src==SRC_MASTER)&&!okB(idx))src=SRC_NONE; out=inB(out); if(!okS(vca))vca=-1; Strip&t=S[s]; if(!t.used){t.init=false;} t.used=true;t.src=src;t.idx=idx;t.out=out;t.vca=vca;t.mono=mono;t.lat=lat;t.in.set(inDelay);t.od.set(outDelay); }
 EX(strip_fx) void strip_fx(int s,int i,int h,int byp,int sc){ if(!okS(s)||(unsigned)i>=NINS)return; sc=inB(sc); if(h>0&&!okF(h))h=0; S[s].fx[i]=h>0?F[h]:0; S[s].byp[i]=byp; S[s].sc[i]=sc; S[s].bd[i].set(h>0&&byp&&F[h]?F[h]->latency():0); }
@@ -61,6 +61,7 @@ INL float pansin(float cyc){return (float)dsin((double)cyc*2*PI);}
 INL void meter(Strip&t,const float*L,const float*R,int n){ float a=0,b=0,c=0,d=0; for(int i=0;i<n;i++){float x=fabs_(L[i]),y=fabs_(R[i]);a=x>a?x:a;b=y>b?y:b;c+=x*x;d+=y*y;} float k=fexp2(-n/(SR*0.05f)); float q=1-fexp2(-n/(SR*0.2f)); t.mtr[0]=tmax(a,t.mtr[0]*k);t.mtr[1]=tmax(b,t.mtr[1]*k);t.mtr[2]+=(c/n-t.mtr[2])*q;t.mtr[3]+=(d/n-t.mtr[3])*q; }
 INL void doSend(Send&x,const float*L,const float*R,int n){ float g=x.mute>.5f?0:db2lin(x.lev),gl=g*(x.pan>0?1-x.pan:1),gr=g*(x.pan<0?1+x.pan:1); if(!x.init){x.gl.a=gl;x.gr.a=gr;x.init=true;} const float*l=L,*r=R; if(x.dl.d){x.dl.run(L,R,tL,tR,n);l=tL;r=tR;} float a=x.gl.a,b=x.gr.a,da=(gl-a)/n,db=(gr-b)/n; double*bl=busL[x.bus],*br=busR[x.bus]; if(a!=0||b!=0||gl!=0||gr!=0)for(int i=0;i<n;i++){a+=da;b+=db;bl[i]+=l[i]*a;br[i]+=r[i]*b;} x.gl.a=gl;x.gr.a=gr; }
 EX(process) void process(double pos,int n,int playing){
+  if(n<=0)return;
   if(n>MAXB)n=MAXB; for(int b=0;b<MAXBUS;b++){memset(busL[b],0,n*8);memset(busR[b],0,n*8);} if(nWide)for(int b=0;b<MAXBUS;b++)for(int k=2;k<busCh[b];k++)memset(busC(b,k),0,n*8); if(monOn){memset(lstL,0,n*4);memset(lstR,0,n*4);}
   double mt=playing?pos:freeT; freeT=mt+n; modT=mt;
   for(int o=0;o<nOrder;o++){ int si=order[o]; Strip&t=S[si]; if(!t.used)continue; double tp=pos-t.lat; float*L=inL[si],*R=inR[si]; if(t.w){wideStrip(t,si,tp,n,autoOn&&playing);continue;}

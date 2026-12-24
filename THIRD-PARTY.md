@@ -1,6 +1,6 @@
 # Third-party code
 
-What this project uses from other people, and on what terms. Full licence texts ship with each package in `node_modules`, except where a path is given.
+What this project uses from other people, and on what terms. The full licence texts go out with the site in [`public/licences/third-party.txt`](public/licences/third-party.txt), which Help, Licences opens. `node scripts/licences.mjs` rebuilds it from the installed packages.
 
 ## In the app
 
@@ -26,6 +26,16 @@ It's kept as a file because plugins loaded from other addresses need to reach th
 ## Written for this project
 
 The C++ engine, effects, instruments and offline processing in `/engine` use no outside libraries. `src/wasm/*.wasm` are built from them by `scripts/build-engine.sh` and `scripts/build-offline.sh`. The example plugin in `public/wam/tremolo` is also our own.
+
+## Test files
+
+Everything in `tests/fixtures` was made for this project and contains no one else's material.
+
+| Files | How they were made |
+|---|---|
+| `*.mp4`, `*.webm`, `*.mov` | `tests/fixtures/make.py` draws flashes and beeps and encodes them with FFmpeg |
+| `aaf/*.aaf.gz` | Written by script to match how Media Composer, Premiere Pro and Resolve lay out their files. They didn't come from those programs, so real exports may still differ |
+| `aaf/check.py` | Reads our AAF files back with [pyaaf2](https://github.com/markreidvfx/pyaaf2), MIT. It's only used by tests and isn't shipped |
 
 ## Worth knowing before selling or distributing it
 

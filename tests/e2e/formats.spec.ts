@@ -1,6 +1,7 @@
+import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process'; import { mkdirSync, rmSync, truncateSync, writeFileSync, copyFileSync, readFileSync, statSync } from 'node:fs';
 import { chromium, expect, test, type Page } from '@playwright/test';
-declare const daw: any; const D = '/tmp/dawformats'; const ff = (...a: string[]) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...a]);
+declare const daw: any; const D = `${tmpdir()}/dawformats`; const ff = (...a: string[]) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...a]);
 const boot = async (page: Page) => { await page.goto('/'); await page.getByRole('button', { name: 'Create session' }).click(); await expect(page.getByTestId('edit-window')).toBeVisible(); };
 const bring = async (page: Page, files: string[]) => { const c = page.waitForEvent('filechooser'); await page.evaluate(() => { daw.setUI({ selTracks: [], selStart: 0, selEnd: 0 }); void daw.runCommand('file.importAudio'); }); await (await c).setFiles(files.every(f => /^[ -~]*$/.test(f)) ? files : files.map(f => ({ name: f.split('/').pop()!, mimeType: 'audio/wav', buffer: readFileSync(f) }))); };
 test('imports awkward real files correctly', async ({ page }) => {

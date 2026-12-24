@@ -20,6 +20,7 @@ jobs:
       - run: npx vitest run
       - run: python3 scripts/status.py --check
       - run: scripts/check-vendor.sh
+      - run: node scripts/licences.mjs --check
       - run: npx vite build
   browser:
     runs-on: ubuntu-24.04

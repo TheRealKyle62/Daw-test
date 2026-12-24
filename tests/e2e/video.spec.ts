@@ -1,5 +1,6 @@
+import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process'; import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'; import { expect, test, type Page } from '@playwright/test';
-declare const daw: any, dawVideo: any; const FX = 'tests/fixtures/', OUT = '/tmp/daw-video-tests'; mkdirSync(OUT, { recursive: true });
+declare const daw: any, dawVideo: any; const FX = 'tests/fixtures/', OUT = `${tmpdir()}/daw-video-tests`; mkdirSync(OUT, { recursive: true });
 const start = async (page: Page, o: object = {}) => { page.on('pageerror', e => console.log('PAGEERROR', e.message)); page.on('console', m => m.type() === 'error' && console.log('CONSOLE', m.text())); await page.goto('/'); await page.waitForFunction(() => (window as any).daw && (window as any).dawVideo); await page.evaluate(async o => { await daw.newSession({ name: 'V', ...o }); }, o); await expect(page.getByTestId('edit-window')).toBeVisible(); };
 const load = async (page: Page, name: string, o: object = {}) => page.evaluate(async ({ b, name, o }) => { const u = Uint8Array.from(atob(b), c => c.charCodeAt(0)); const r = await dawVideo.importFile({ file: new File([u], name), at: 0, ...o }); return { clip: r.clip.id, audio: r.audio.length, media: daw.getSession().media[r.clip.mediaId] }; }, { b: readFileSync(FX + name).toString('base64'), name, o });
 /** reads the barcode from the canvas on screen, once the exact frame for the current position has arrived */

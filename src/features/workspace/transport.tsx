@@ -1,6 +1,6 @@
 // Play range, shuttle speeds, pre-roll and post-roll, keypad.
 import { useEffect, useState } from 'react';
-import { eventKey, getCommand, keysFor, registerCommand, runCommand } from '../../model/commands';
+import { commands, eventKey, getCommand, keysFor, registerCommand, runCommand } from '../../model/commands'; import { modalOpen } from '../../ui/windows';
 import { getSession, getUI, setUI, toast, useUI } from '../../model/store';
 import * as eng from '../../audio/engine';
 import { registerSlot } from '../../ui/registry';
@@ -10,9 +10,9 @@ const SPEEDS = [-8, -4, -2, -1, -0.5, -0.25, 0, 0.25, 0.5, 1, 2, 4, 8]; let want
 export async function playAt(rate: number) { const p = eng.playhead(); want = rate; if (!rate) { eng.stop(); eng.locate(p); setUI({ selStart: Math.round(p), selEnd: Math.round(p) }); return; } if (rate < 0 && p < 1) { want = 0; toast("There's nothing before the start to play backwards"); return; } await eng.play({ from: p, rate, loop: null }); }
 export function shuttle(d: number) { const cur = eng.isPlaying() || eng.isStarting() ? want || eng.playRate() : 0; let i = SPEEDS.indexOf(cur); if (i < 0) i = SPEEDS.indexOf(0); if (!cur) return playAt(d > 0 ? 1 : -1); if (Math.sign(cur) !== Math.sign(d)) return playAt(d > 0 ? 1 : -1); return playAt(Math.max(-8, Math.min(8, cur * 2)) || SPEEDS[i]); }
 eng.onEngine('transport', () => { if (!eng.isPlaying() && !eng.isStarting()) want = 0; });
-/** Shuttle keys work wherever the focus is, dialogs and drop-down lists included, except where text is typed. Holding one down counts once. */
+/** Shuttle keys work wherever the focus is, drop-down lists included, except where text is typed or a dialog is open. Capital letters count too, unless Shift with that letter has a job of its own while stopped (Shift+J and Shift+K snap clips). Holding one down counts once. */
 const SHUTTLE = ['transport.shuttleBack', 'transport.shuttleStop', 'transport.shuttleFwd'], typing = (e: KeyboardEvent) => { const el = e.target as HTMLElement | null; return !!el?.matches?.('textarea,[contenteditable]:not([contenteditable=false]),input:not([type=range],[type=checkbox],[type=radio],[type=button],[type=color],[type=file])'); };
-addEventListener('keydown', e => { if (getUI().home || getUI().typing || typing(e)) return; const k = eventKey(e), c = SHUTTLE.map(getCommand).find(x => x && keysFor(x).includes(k)); if (!c) return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) void runCommand(c.id); }, true);
+addEventListener('keydown', e => { if (getUI().home || getUI().typing || typing(e) || modalOpen()) return; const raw = eventKey(e), k = !e.ctrlKey && !e.metaKey && !e.altKey && /^Shift\+[JKL]$/.test(raw) && (eng.isPlaying() || !commands().some(x => keysFor(x).includes(raw))) ? raw.slice(6) : raw, c = SHUTTLE.map(getCommand).find(x => x && keysFor(x).includes(k)); if (!c) return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) void runCommand(c.id); }, true);
 const setRange = () => { const u = getUI(); if (u.selEnd > u.selStart) setUI({ rangeStart: u.selStart, rangeEnd: u.selEnd, playRange: true }); };
 function Extras() { const u = useUI(x => [x.preRollOn, x.postRollOn, x.preRoll, x.postRoll, x.playRange, x.insertionFollows] as any[]); const [rate, setRate] = useState(1), [pl, setPl] = useState(false); useEffect(() => eng.onEngine('transport', () => { setRate(eng.playRate()); setPl(eng.isPlaying()); }), []);
   const Roll = ({ k, l }: { k: 'preRoll' | 'postRoll'; l: string }) => <div className="row" style={{ gap: 2 }}><button className="btn sm" aria-pressed={!!getUI()[`${k}On`]} onClick={() => setUI({ [`${k}On`]: !getUI()[`${k}On`] })}>{l}</button><input aria-label={`${l}, seconds`} className="field" type="number" min={0} max={60} step={0.5} style={{ width: 52, minHeight: 20, padding: '0 4px' }} value={getUI()[k]} onChange={e => setUI({ [k]: Math.max(0, +e.target.value || 0) })} /></div>;

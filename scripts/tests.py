@@ -5,7 +5,9 @@ def bodies():
     out=[]
     for f in sorted(glob.glob('tests/unit/*.test.ts')+glob.glob('tests/e2e/*.spec.ts')):
         s=open(f).read(); ms=list(PAT.finditer(s)); n=f.split('/')[-1].split('.')[0]+('' if 'unit' in f else '.e2e')
-        for k,m in enumerate(ms): out.append((n,m[2],s[m.start():ms[k+1].start() if k+1<len(ms) else len(s)]))
+        for k,m in enumerate(ms):
+            if re.match(r'(?:test|it)\.(?:skip|fixme|todo)',m[0]): continue  # a skipped test proves nothing
+            out.append((n,m[2],s[m.start():ms[k+1].start() if k+1<len(ms) else len(s)]))
     return out
 def titles():
     out=[]

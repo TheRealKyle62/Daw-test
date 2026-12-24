@@ -11,9 +11,9 @@ for n, l in enumerate(open('scripts/evidence.txt'), 1):
     p = [x.strip() for x in l.split(' | ')]
     if l[0] == '~': partial[p[0][1:]] = p[1]; continue
     i, f, t = p[:3]; words = p[3].split(',') if len(p) > 3 else []
-    hit = [(title, b) for g, title, b in T if g == f and t in title]
+    hit = [(title, b) for g, title, b in T if g == f and title == t]
     if not hit: bad.append(f'line {n}: {i}: no test "{t}" in {f}'); continue
-    miss = [w for w in words if not any(w in b for _, b in hit)]
+    miss = [w for w in words if not any(re.search(r'(?i)(?<![a-z])' + re.escape(w) if w[0].isalpha() else re.escape(w), re.sub(r'([a-z])([A-Z])', r'\1 \2', b)) for _, b in hit)]
     if miss: bad.append(f'line {n}: {i}: "{hit[0][0]}" never mentions {", ".join(miss)}'); continue
     path = f'../tests/e2e/{f[:-4]}.spec.ts' if f.endswith('.e2e') else f'../tests/unit/{f}.test.ts'
     proof.setdefault(i, []).append((path, f[:-4] if f.endswith('.e2e') else f, hit[0][0]))

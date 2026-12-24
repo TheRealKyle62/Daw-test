@@ -5,7 +5,7 @@ import { openPanel, togglePanel } from '../../ui/registry';
 import { BouncePanel, showBounce, sources, stemSources } from './BounceDialog';
 import { StoragePanel, backupsDialog, importDataDialog, pickFiles, relinkDialog, saveAsDialog, setupDialog } from './dialogs';
 import { aafExportDialog, aafImport } from './aafdialogs'; import * as aaf from './aafsession';
-import { deliver, deliverText } from './deliver'; import * as bounce from './bounce'; import * as ex from './exchange'; import * as loud from './loudness'; import * as wav from './wav'; import * as zip from './zip';
+import { deliver, deliverText, sizeText } from './deliver'; import * as bounce from './bounce'; import * as ex from './exchange'; import * as loud from './loudness'; import * as wav from './wav'; import * as zip from './zip';
 registerPanel({ id: 'bounce', title: 'Bounces', component: BouncePanel, dock: 'right' }, { id: 'storage', title: 'Storage', component: StoragePanel, dock: 'right' });
 const picker = () => 'showDirectoryPicker' in window, dl = (t: string, n: string) => deliverText(n, t);
 registerCommand(
@@ -16,7 +16,7 @@ registerCommand(
   { id: 'file.bounceTracks', title: 'Export tracks as files', menu: 'File', run: () => { const sel = getUI().selTracks, a = sources().filter(x => x.kind === 'strip' && (sel.length ? sel.includes(x.id) : getSession().tracks.find(t => t.id === x.id)?.type !== 'aux')); showBounce({ sources: a, start: 0, end: bounce.sessionEnd(getSession()), name: '{number} {source}' }, 'Export tracks'); } },
   { id: 'file.stems', title: 'Export stems', menu: 'File', run: () => { const s = getSession(); showBounce({ sources: stemSources(s), start: 0, end: bounce.sessionEnd(s) }, 'Export stems'); } },
   { id: 'file.archive', title: 'Save an archive to disk', menu: 'File', run: async () => { toast('Packing the session'); const { file, missing } = await ex.archiveFile(); deliver(file, file.name, missing.length ? `${missing.length} missing ${missing.length === 1 ? 'file' : 'files'} couldn't be included` : '', missing.length > 0); } },
-  { id: 'file.restore', title: 'Open an archive', menu: 'File', run: async () => { const [f] = await pickFiles('.daw,.zip'); if (f) { await ex.restoreArchive(f); toast('Archive opened'); } } },
+  { id: 'file.restore', title: 'Open an archive', menu: 'File', run: async () => { const [f] = await pickFiles('.daw,.zip'); if (f) { const lost: string[] = []; await ex.restoreArchive(f, true, lost); if (lost.length) toast(`Opened ${f.name}, but ${lost.length} ${lost.length === 1 ? 'file is' : 'files are'} missing from it: ${lost.slice(0, 3).join(', ')}${lost.length > 3 ? ' and more' : ''}. Clips using ${lost.length === 1 ? 'it' : 'them'} are silent`, 'error'); else toast(`Opened ${f.name}, ${sizeText(f.size)}`); } } },
   { id: 'file.saveFolder', title: 'Save to a folder', menu: 'File', when: picker, run: async () => { let d; try { d = await (window as any).showDirectoryPicker({ mode: 'readwrite' }); } catch { return; } toast('Writing files'); const m = await ex.saveFolder(d); toast(m.length ? `Saved, but ${m.length} files were missing` : 'Session saved to that folder', m.length ? 'error' : 'info'); } },
   { id: 'file.openFolder', title: 'Open from a folder', menu: 'File', when: picker, run: async () => { let d; try { d = await (window as any).showDirectoryPicker(); } catch { return; } await ex.openFolder(d); } },
   { id: 'file.importSession', title: 'Import tracks from another session', menu: 'File', keys: ['Mod+Alt+Shift+I'], run: importDataDialog },

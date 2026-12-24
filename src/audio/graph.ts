@@ -17,7 +17,7 @@ const CURVE = { linear: 0, hold: 1, s: 2, exp: 3 } as const;
 export function laneTarget(t: Track, key: string): number { const p = key.split('.'); if (p[0] === 'send') return (p[2] === 'mute' ? T.sendMute : p[2] === 'pan' ? T.sendPan : T.send) + Number(p[1]); if (p[0] === 'sur') { const i = SUR_KEYS.indexOf(p[1] as 'x'); return i < 0 ? -1 : T.sur + i; } if (p[0] === 'fx') { const i = t.inserts.findIndex(x => x?.id === p[1]); return i < 0 ? -1 : T.fx + i * 100 + Number(p[2]); } return (T as any)[key] ?? -1; }
 export const isAudible = (t: Track) => !t.inactive && t.type !== 'video' && !(t.type === 'folder' && !t.input);
 /** Decides whether a script's code may run. The plugins feature sets it; code that isn't allowed is left out, so the insert passes audio through. */
-export const scriptGate = { allowed: (_code: string): boolean => true }; const gateExt = (x: { fx: string; ext?: Record<string, unknown> }) => (x.fx === 'script' && x.ext?.code && !scriptGate.allowed(String(x.ext.code)) ? { ...x.ext, code: '' } : x.ext);
+export const scriptGate = { allowed: (code: string): boolean => !code.trim() }; const gateExt = (x: { fx: string; ext?: Record<string, unknown> }) => (x.fx === 'script' && x.ext?.code && !scriptGate.allowed(String(x.ext.code)) ? { ...x.ext, code: '' } : x.ext);
 export class FeedbackError extends Error {}
 /** The surround position in force. Until it has been moved it follows the pan knob, so routing a track to a surround bus doesn't shift it. */
 export const surOf = (t: Track) => ({ ...SUR, ...(t.channels === 1 && { x: t.pan }), ...t.sur });

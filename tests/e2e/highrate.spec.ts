@@ -1,6 +1,7 @@
+import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process'; import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-declare const daw: any; const D = '/tmp/dawrate';
+declare const daw: any; const D = `${tmpdir()}/dawrate`;
 const create = async (page: Page, rate: number) => { const errs: string[] = []; page.on('pageerror', e => errs.push(e.message)); await page.goto('/'); await page.getByLabel('Audio').selectOption(String(rate)); await page.getByRole('button', { name: 'Create session' }).click(); await expect(page.getByTestId('edit-window')).toBeVisible(); await expect(page.getByText(`${rate / 1000} kHz, 24-bit`)).toBeVisible(); return errs; };
 for (const rate of [176400, 192000]) test(`a ${rate / 1000} kHz session streams, records, processes and bounces`, async ({ page }) => {
   test.setTimeout(240000); mkdirSync(D, { recursive: true }); execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=1000:r=44100:d=3', '-c:a', 'pcm_s24le', `${D}/in.wav`]); const errs = await create(page, rate);

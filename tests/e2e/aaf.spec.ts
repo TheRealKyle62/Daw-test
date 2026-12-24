@@ -1,6 +1,7 @@
+import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process'; import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-declare const daw: any; const D = '/tmp/dawaaf';
+declare const daw: any; const D = `${tmpdir()}/dawaaf`;
 const boot = async (page: Page) => { const errs: string[] = []; page.on('pageerror', e => errs.push(e.message)); await page.goto('/'); await page.getByRole('button', { name: 'Create session' }).click(); await expect(page.getByTestId('edit-window')).toBeVisible(); return errs; };
 const b64 = (page: Page) => page.evaluate(() => { daw.b64 = async (f: Blob) => { const u = new Uint8Array(await f.arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); }; });
 const pick = async (page: Page, files: string[], go: () => Promise<unknown>) => { const c = page.waitForEvent('filechooser'); await go(); await (await c).setFiles(files); };

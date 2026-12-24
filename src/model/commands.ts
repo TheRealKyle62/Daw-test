@@ -1,9 +1,9 @@
 // Command registry. Menus, shortcuts, the command search and scripts all go through here.
 export interface Command { id: string; title: string; menu?: string; /** e.g. 'Mod+Shift+E', 'Space', 'Alt+ArrowLeft'. Mod = Ctrl or Cmd */ keys?: string[]; run: (arg?: any) => void | Promise<void>; when?: () => boolean; /** plain words for what to do first, shown when `when` says no */ why?: string | (() => string); /** other words people search for */ aliases?: string; checked?: () => boolean; hidden?: boolean }
 const map = new Map<string, Command>(); const ls = new Set<() => void>(); let ver = 0;
-const DEV = !!(import.meta as any).env?.DEV; const bump = () => { ver++; ls.forEach(f => f()); };
+const bump = () => { ver++; ls.forEach(f => f()); };
 /** Ids are unique: a second command with the same id would silently replace the first */
-export function registerCommand(...c: Command[]) { for (const x of c) { if (DEV && map.has(x.id)) console.error(`Two commands are called ${x.id}. Use replaceCommand if that is meant`); map.set(x.id, x); } bump(); }
+export function registerCommand(...c: Command[]) { for (const x of c) { if (map.has(x.id)) console.error(`Two commands are called ${x.id}. Use replaceCommand if that is meant`); map.set(x.id, x); } bump(); }
 /** For commands made from the user's own things, such as macros and window layouts */ export function replaceCommand(...c: Command[]) { for (const x of c) map.set(x.id, x); bump(); } export function removeCommand(id: string) { if (map.delete(id)) bump(); }
 type Note = Pick<Command, 'why' | 'aliases'>; const notes = new Map<string, Note>(); /** Adds reasons and search words to commands registered elsewhere */ export function describeCommands(o: Record<string, Note>) { for (const id in o) notes.set(id, { ...notes.get(id), ...o[id] }); bump(); }
 export const aliasesOf = (c: Command) => `${c.aliases ?? ''} ${notes.get(c.id)?.aliases ?? ''}`.trim();

@@ -1,6 +1,7 @@
+import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process'; import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
-declare const daw: any; const D = '/tmp/dawconform';
+declare const daw: any; const D = `${tmpdir()}/dawconform`;
 const boot = async (page: Page) => { const errs: string[] = []; page.on('pageerror', e => errs.push(e.message)); await page.goto('/'); await page.getByRole('button', { name: 'Create session' }).click(); await expect(page.getByTestId('edit-window')).toBeVisible(); return errs; };
 const pick = async (page: Page, file: string, go: () => Promise<unknown>) => { const c = page.waitForEvent('filechooser'); await go(); await (await c).setFiles(file); };
 const dialogue = (page: Page, frames: number) => page.evaluate(async n => { const m = await daw.addMedia('Dx', [new Float32Array(n * 1920 + 96000).map((_, i) => 0.2 * Math.sin(i / 20))]); daw.edit('a', (s: any) => { const t = daw.makeTrack('audio', 'Dialogue', { channels: 1, pan: 0 }); t.playlists[0].clips = [daw.makeClip({ mediaId: m.id, start: 0, length: n * 1920 })]; s.tracks.unshift(t); }); }, frames); const clips = (page: Page) => page.evaluate(() => daw.getSession().tracks.find((t: any) => t.name === 'Dialogue').playlists[0].clips.map((c: any) => [c.start / 1920, c.offset / 1920, c.length / 1920, c.fadeIn.len / 1920, c.fadeOut.len / 1920]));

@@ -2,7 +2,7 @@
 
 **Status: built and running. See [what's left](#whats-left) for the gaps.**
 
-The goal is a Pro Tools-style workstation that runs in a browser tab: multitrack recording, sample-accurate editing, a full mixer with automation, MIDI and instruments, and frame-accurate video playback for post work.
+The goal is a Pro Tools-style workstation that runs in a browser tab: multitrack recording, editing to the sample, a full mixer with automation, MIDI and instruments, and frame-accurate video playback for post work.
 
 | Document | What it covers |
 |---|---|
@@ -78,7 +78,7 @@ These are expensive to change later. The recommended option is what gets built u
 |---|---|---|---|---|
 | D1 | Main browser | Desktop Chrome and Edge. Firefox and Safari get playback, editing and mixing where their APIs allow | Only Chromium browsers let a page read and write a folder you choose on disk | Treat all browsers equally and lose real folder access |
 | D2 | Where sessions live | On your computer. No account, no upload | Private, free to host, works offline | Cloud from day one, which adds storage costs and logins |
-| D3 | Audio engine | One custom C++ engine compiled to WebAssembly | Sample-accurate automation and delay compensation need control of the whole signal path | Browser's built-in audio nodes: quicker to start, can't meet the timing goals |
+| D3 | Audio engine | One custom C++ engine compiled to WebAssembly | Precise automation (stepped every 32 samples, not every sample) and delay compensation need control of the whole signal path | Browser's built-in audio nodes: quicker to start, can't meet the timing goals |
 | D4 | Interface | TypeScript and React for panels, canvas for the timeline | A timeline with thousands of clips is too heavy as ordinary page elements | All React, which would slow down on big sessions |
 | D5 | Video | Phase 2, straight after basic playback | You said it's essential, and sync affects the engine design | Later, risking a rebuild of the transport |
 | D6 | Hosting | Vercel | The engine needs two security headers that Vercel can set and GitHub Pages can't | Any host with custom headers |
@@ -106,7 +106,7 @@ These are expensive to change later. The recommended option is what gets built u
 
 ## 3. Product principles
 
-1. **Never lose audio.** Recordings go to disk as they happen. A crash costs at most the last second.
+1. **Protect audio.** Recordings go to browser storage as they happen, so a crash should cost no more than about the last second. The browser can still delete storage if the disk fills up or site data is cleared, and a computer that can't keep up leaves a reported gap
 2. **Edits are non-destructive.** Source files are never altered. Everything can be undone.
 3. **The sample is the unit of truth.** Positions are stored as whole samples or musical ticks, never as rounded seconds.
 4. **What you hear is what you bounce.** Playback and export run the same engine code.
