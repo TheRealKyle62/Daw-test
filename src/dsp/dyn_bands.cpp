@@ -37,23 +37,25 @@ public:
       for (ParamInfo q : std::initializer_list<ParamInfo>{{"knee", "Knee", "dB", 0, 24, 6, Scale::Db, {}, "All bands"}, {"link", "Channel link", "%", 0, 100, 100, Scale::Linear, {}, "All bands"}, {"autoRel", "Auto release", "", 0, 1, 0, Scale::Toggle, {}, "All bands"}, {"mix", "Mix", "%", 0, 100, 100, Scale::Linear, {}, "All bands"}, {"out", "Output", "dB", -24, 24, 0, Scale::Db, {}, "All bands"}}) p.params.push_back(q); return p; }(); return i;
   }
   Multiband() : DynBase(describe()) {}
-  void prepare(double rate, int ch) override { rate_ = rate; sp_.prepare(rate); for (auto& p : b_) p.resize(ch, kBlock); db_.resize(ch, kBlock); dry_.resize(ch, kBlock); for (auto& d : det_) d.prepare(rate); for (auto& k : k_) for (auto& q : k) q.prepare(rate); for (auto* k : {&kn_, &lk_, &mx_, &ou_}) k->prepare(rate); reset(); }
+  void prepare(double rate, int ch) override { rate_ = rate; sp_.prepare(rate); for (auto& p : b_) p.resize(ch, kBlock); for (auto& d : db_) d.resize(ch, kBlock); dry_.resize(ch, kBlock); for (auto& d : det_) d.prepare(rate); for (auto& k : k_) for (auto& q : k) q.prepare(rate); for (auto* k : {&kn_, &lk_, &mx_, &ou_}) k->prepare(rate); reset(); }
   void reset() override { sp_.reset(); for (auto& d : det_) d.reset(); for (auto& a : bal_) for (auto& b : a) b.reset(); fresh_ = true; baseReset(); }
   int bands() const override { return 4; } float bandGr(int k) const override { return now_[k].load(std::memory_order_relaxed); }
   int at(int k, int f) const { return First + k * BCount + f; }
   void process(Block& b) override {
     const int n = b.frames, N = b.channels; for (int c = 0; c < N; ++c) std::memcpy(dry_[c], b.ch[c], sizeof(float) * size_t(n)); sp_.set({get(F1), get(F2), get(F3)}); sp_.run(b.ch, N, n, b_); bool solo = false; for (int k = 0; k < 4; ++k) solo |= on(at(k, BSolo));
     const float *kn = kn_.run(get(Knee) + .01f, n, fresh_), *lk = lk_.run(get(Link) / 100, n, fresh_), *mx = mx_.run(get(Mix) / 100, n, fresh_), *ou = ou_.run(fastDbToGain(get(Out)), n, fresh_); alignas(32) float most[kBlock]{}; for (int c = 0; c < N; ++c) std::memset(b.ch[c], 0, sizeof(float) * size_t(n));
+    // sixteen signals fit one detector, so the bands share
+    const int per = 16 / N; for (int k = 0; k < 4; k += std::min(per, 4)) { const int m = std::min(std::min(per, 4), 4 - k); const float* in[kMaxCh]; float* o[kMaxCh]; for (int j = 0; j < m; ++j) for (int c = 0; c < N; ++c) { in[j * N + c] = b_[k + j][c]; o[j * N + c] = db_[k + j][c]; } det_[k].run(in, m * N, n, o, false); }
     for (int k = 0; k < 4; ++k) {
-      const float *th = k_[k][0].run(get(at(k, BThresh)), n, fresh_), *sl = k_[k][1].run(on(at(k, BOn)) ? 1 - 1 / get(at(k, BRatio)) : 0.f, n, fresh_), *gn = k_[k][2].run(get(at(k, BGain)), n, fresh_), *vo = k_[k][3].run(solo && !on(at(k, BSolo)) ? 0.f : 1.f, n, fresh_); det_[k].run(b_[k].ptrs(), N, n, db_.ptrs(), false); LevelDetector::link(db_.ptrs(), N, n, lk);
+      Planes& db = db_[k]; const float *th = k_[k][0].run(get(at(k, BThresh)), n, fresh_), *sl = k_[k][1].run(on(at(k, BOn)) ? 1 - 1 / get(at(k, BRatio)) : 0.f, n, fresh_), *gn = k_[k][2].run(get(at(k, BGain)), n, fresh_), *vo = k_[k][3].run(solo && !on(at(k, BSolo)) ? 0.f : 1.f, n, fresh_); LevelDetector::link(db.ptrs(), N, n, lk);
       const auto t = Ballistics::times(rate_, get(at(k, BAttack)), get(at(k, BRelease)), 0, on(AutoRel)); const bool one = lk_.still && lk[0] == 1 && allSame(bal_[k], N); float top = 0;
-      for (int c = 0; c < N; ++c) { float* g = db_[one ? 0 : c]; if (c == 0 || !one) { for (int i = 0; i < n; ++i) { float o = g[i] - th[i], h = kn[i] * .5f, q = o + h; g[i] = q <= 0 ? 0.f : o >= h ? sl[i] * o : sl[i] * q * q / (2 * kn[i]); } bal_[k][c].run(g, g, n, t); for (int i = 0; i < n; ++i) { most[i] = std::max(most[i], g[i]); top = std::max(top, g[i]); g[i] = gn[i] - g[i]; } dbToGain(g, g, n); if (one) for (int q = 1; q < N; ++q) bal_[k][q] = bal_[k][0]; } const float* x = b_[k][c]; float* y = b.ch[c]; for (int i = 0; i < n; ++i) y[i] += x[i] * (1 + mx[i] * (g[i] - 1)) * vo[i] * ou[i]; }
+      for (int c = 0; c < N; ++c) { float* g = db[one ? 0 : c]; if (c == 0 || !one) { for (int i = 0; i < n; ++i) { float o = g[i] - th[i], h = kn[i] * .5f, q = o + h; g[i] = q <= 0 ? 0.f : o >= h ? sl[i] * o : sl[i] * q * q / (2 * kn[i]); } bal_[k][c].run(g, g, n, t); for (int i = 0; i < n; ++i) { most[i] = std::max(most[i], g[i]); top = std::max(top, g[i]); g[i] = gn[i] - g[i]; } dbToGain(g, g, n); if (one) for (int q = 1; q < N; ++q) bal_[k][q] = bal_[k][0]; } const float* x = b_[k][c]; float* y = b.ch[c]; for (int i = 0; i < n; ++i) y[i] += x[i] * (1 + mx[i] * (g[i] - 1)) * vo[i] * ou[i]; }
       now_[k].store(top, std::memory_order_relaxed);
     }
     fresh_ = false; record(dry_.ptrs(), b.ch, N, n, most);
   }
 private:
-  double rate_ = 48000; bool fresh_ = true; Split4 sp_; Planes b_[4], db_, dry_; LevelDetector det_[4]; Knob k_[4][4], kn_, lk_, mx_, ou_; Ballistics bal_[4][kMaxCh]; std::atomic<float> now_[4]{};
+  double rate_ = 48000; bool fresh_ = true; Split4 sp_; Planes b_[4], db_[4], dry_; LevelDetector det_[4]; Knob k_[4][4], kn_, lk_, mx_, ou_; Ballistics bal_[4][kMaxCh]; std::atomic<float> now_[4]{};
 };
 REGISTER_PROC(Multiband)
 

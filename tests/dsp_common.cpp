@@ -57,11 +57,12 @@ TEST("dsp common: smoothing lands and never jumps") {
   Ramp r; r.setTime(.001, 48000); r.snap(2); r.target(5); for (int i = 0; i < 48; ++i) r.next(); CHECK(r.value() == 5);
 }
 TEST("dsp common: analytic envelope has no ripple") {
-  for (double sr : {44100., 192000.}) for (double hz : {20., 55., 1000., 15000.}) { Analytic4 a; double lo = 9, hi = 0; for (int i = 0; i < int(sr * 3); ++i) { alignas(16) float o[4]; _mm_store_ps(o, a.tick(_mm_set1_ps(float(std::sin(2 * M_PI * hz * i / sr))))); if (i > sr * 2) { lo = std::min(lo, double(o[0])); hi = std::max(hi, double(o[0])); } } CHECK_NEAR(10 * std::log10(lo), 0, .035); CHECK_NEAR(10 * std::log10(hi), 0, .035); }
+  for (double sr : {44100., 192000.}) for (double hz : {20., 55., 1000., 15000.}) { Analytic8 a; double lo = 9, hi = 0; for (int i = 0; i < int(sr * 3); ++i) { alignas(32) float o[8]; _mm256_store_ps(o, a.tick(_mm256_set1_ps(float(std::sin(2 * M_PI * hz * i / sr))))); if (i > sr * 2) { lo = std::min(lo, double(o[0])); hi = std::max(hi, double(o[0])); } } CHECK_NEAR(10 * std::log10(lo), 0, .035); CHECK_NEAR(10 * std::log10(hi), 0, .035); }
 }
 TEST("dsp common: sliding maximum and exact moving average") {
-  SlidingMax m; m.prepare(100); m.setWindow(37); BoxAverage b; b.prepare(100); b.setLength(37); auto x = noise(5000); bool ok = true; double e = 0;
+  SlidingMax m; m.prepare(100); m.setWindow(37); SlidingPeak sp; sp.prepare(100); sp.setWindow(37); BoxAverage b; b.prepare(100); b.setLength(37); auto x = noise(5000); bool ok = true; double e = 0;
   for (int i = 0; i < 5000; ++i) { float w = -9, v = m.next(x[size_t(i)]), a = b.next(x[size_t(i)]); double s = 0; for (int k = 0; k < 37; ++k) if (i - k >= 0) { w = std::max(w, x[size_t(i - k)]); s += x[size_t(i - k)]; } ok &= v == w; e = std::max(e, std::fabs(a - s / 37)); } CHECK(ok); CHECK(e < 1e-7);
+  SlidingMax q; q.prepare(100); q.setWindow(37); auto y = x; for (int i = 0; i < 5000; i += 100) sp.run(y.data() + i, 100); bool eq = true; for (size_t i = 40; i < 5000; ++i) { float w = -9; for (size_t k = 0; k < 37; ++k) w = std::max(w, x[i - k]); eq &= w == y[i]; } CHECK(eq);
 }
 TEST("dsp common: oversampling is flat, clean, exactly late and block-independent") {
   for (int f : {2, 4, 8}) {

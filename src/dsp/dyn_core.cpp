@@ -19,11 +19,12 @@ void FadeDelay::run(float* const* x, int channels, int n) {
   d_.advance(n);
 }
 void LevelDetector::run(const float* const* x, int channels, int n, float* const* db, bool rms, float ms) {
-  const __m128 k = _mm_set1_ps(1 - timeCoef(ms / 1000, rate_)), tiny = _mm_set1_ps(1e-30f);
-  for (int g = 0; g * 4 < channels; ++g) {
-    const int nc = std::min(4, channels - g * 4); __m128 m = m_[g]; Analytic4 a = a_[g]; const float* s[4]; for (int c = 0; c < 4; ++c) s[c] = x[g * 4 + std::min(c, nc - 1)]; alignas(16) float t[kBlock][4];
-    for (int i = 0; i < n; ++i) { __m128 v = _mm_setr_ps(s[0][i], s[1][i], s[2][i], s[3][i]), p = _mm_max_ps(a.tick(v), _mm_mul_ps(v, v)); m = _mm_add_ps(m, _mm_mul_ps(k, _mm_sub_ps(p, m))); _mm_store_ps(t[i], _mm_max_ps(tiny, rms ? m : p)); } // the splitter alone can read a sharp hit low, so the sample itself counts too
-    m_[g] = m; a_[g] = a; for (int c = 0; c < nc; ++c) { float* o = db[g * 4 + c]; for (int i = 0; i < n; ++i) o[i] = t[i][c]; mapBuf(o, o, n, [](__m256 v) { return _mm256_mul_ps(fastLog2(v), _mm256_set1_ps(.5f * kDbPerOct)); }, [](float v) { return fastLog2(v) * (.5f * kDbPerOct); }); }
+  const __m256 k = _mm256_set1_ps(1 - timeCoef(ms / 1000, rate_)), tiny = _mm256_set1_ps(1e-30f);
+  for (int g = 0; g * 8 < channels; ++g) {
+    const int nc = std::min(8, channels - g * 8); __m256 m = m_[g]; Analytic8 a = a_[g]; const float* const* s = x + g * 8; alignas(32) float t[kBlock][8];
+    for (int i = 0; i < n; ++i) { __m256 v; if (nc <= 2) v = _mm256_castps128_ps256(_mm_setr_ps(s[0][i], s[nc - 1][i], 0, 0)), v = _mm256_insertf128_ps(v, _mm_setzero_ps(), 1); else { alignas(32) float u[8]{}; for (int c = 0; c < nc; ++c) u[c] = s[c][i]; v = _mm256_load_ps(u); }
+      const __m256 p = _mm256_max_ps(a.tick(v), _mm256_mul_ps(v, v)); m = _mm256_add_ps(m, _mm256_mul_ps(k, _mm256_sub_ps(p, m))); _mm256_store_ps(t[i], _mm256_max_ps(tiny, rms ? m : p)); } // the splitter alone can read a sharp hit low, so the sample itself counts too
+    m_[g] = m; a_[g] = a; for (int c = 0; c < nc; ++c) { float* o = db[g * 8 + c]; for (int i = 0; i < n; ++i) o[i] = t[i][c]; mapBuf(o, o, n, [](__m256 v) { return _mm256_mul_ps(fastLog2(v), _mm256_set1_ps(.5f * kDbPerOct)); }, [](float v) { return fastLog2(v) * (.5f * kDbPerOct); }); }
   }
 }
 void LevelDetector::link(float* const* db, int channels, int n, const float* amount) { if (channels < 2) return; for (int i = 0; i < n; ++i) { float m = db[0][i]; for (int c = 1; c < channels; ++c) m = std::max(m, db[c][i]); for (int c = 0; c < channels; ++c) db[c][i] = amount[i] >= 1 ? m : db[c][i] + amount[i] * (m - db[c][i]); } }

@@ -16,19 +16,19 @@ public:
   // ceilDb: one value per sample. gr: reduction applied, loudest channel, in dB. link 0..1
   void run(float* const* x, int N, int n, const float* ceilDb, bool true_, const Ballistics::Times& t, const float* link, bool linked, float* gr) {
     if (!linked && !apart_) { for (size_t c = 1; c < one_.size(); ++c) one_[c].follow(one_[0]); apart_ = true; } linked = !apart_; // channels part company once, from the same history, and then stay separate
-    tp_.run(x, N, n, pk_.ptrs(), ed_.ptrs()); wait_.process(pk_.ptrs(), N, n); for (int c = 0; c < N; ++c) for (int i = 0; i < n; ++i) pk_[c][i] += one_[size_t(c)].edge.next(std::fabs(ed_[c][i])); if (!true_) { float* j[kMaxCh]; for (int c = 0; c < N; ++c) j[c] = pk_[c]; d_.write(x, N, n); d_.read(j, N, n, TruePeak::delay() + kEdge); for (int c = 0; c < N; ++c) for (int i = 0; i < n; ++i) pk_[c][i] = std::fabs(pk_[c][i]); }
+    tp_.run(x, N, n, pk_.ptrs(), ed_.ptrs()); wait_.process(pk_.ptrs(), N, n); for (int c = 0; c < N; ++c) { float *e = ed_[c], *p = pk_[c]; for (int i = 0; i < n; ++i) e[i] = std::fabs(e[i]); one_[size_t(c)].edge.run(e, n); for (int i = 0; i < n; ++i) p[i] += e[i]; } if (!true_) { float* j[kMaxCh]; for (int c = 0; c < N; ++c) j[c] = pk_[c]; d_.write(x, N, n); d_.read(j, N, n, TruePeak::delay() + kEdge); for (int c = 0; c < N; ++c) for (int i = 0; i < n; ++i) pk_[c][i] = std::fabs(pk_[c][i]); }
     for (int c = 0; c < N; ++c) { gainToDb(pk_[c], pk_[c], n); for (int i = 0; i < n; ++i) pk_[c][i] = std::min(120.f, std::max(0.f, pk_[c][i] - ceilDb[i])); } LevelDetector::link(pk_.ptrs(), N, n, link); d_.process(x, N, n); for (int i = 0; i < n; ++i) gr[i] = 0;
     for (int c = 0; c < N; ++c) {
       auto& o = one_[size_t(c)]; float* p = pk_[linked ? 0 : c];
       if (c == 0 || !linked) {
-        for (int i = 0; i < n; ++i) { float v = std::max(p[i], o.last); o.last = p[i]; p[i] = o.max.next(v); } o.bal.run(p, p, n, t); // instant down, release up: never less than the held peak
+        { const float last = p[n - 1]; for (int i = n - 1; i > 0; --i) p[i] = std::max(p[i], p[i - 1]); p[0] = std::max(p[0], o.last); o.last = last; } o.max.run(p, n); o.bal.run(p, p, n, t); // instant down, release up: never less than the held peak
         for (int i = 0; i < n; ++i) p[i] = 128 * o.b.next(o.a.next(p[i] * (1.f / 128))); float* q[1] = {p}; o.late.process(q, 1, n); for (int i = 0; i < n; ++i) { if (p[i] < 1e-5f) p[i] = 0; gr[i] = std::max(gr[i], p[i]); p[i] = -p[i]; } dbToGain(p, p, n);
       }
       for (int i = 0; i < n; ++i) x[c][i] *= p[i];
     }
   }
 private:
-  struct One { SlidingMax max, edge; BoxAverage a, b; BlockDelay late; Ballistics bal; float last = 0; void follow(const One& o) { max = o.max; a = o.a; b = o.b; late.copyFrom(o.late); bal = o.bal; last = o.last; } }; bool apart_ = false; // same sizes, so the copies do not allocate
+  struct One { SlidingPeak max, edge; BoxAverage a, b; BlockDelay late; Ballistics bal; float last = 0; void follow(const One& o) { max.copyFrom(o.max); a = o.a; b = o.b; late.copyFrom(o.late); bal = o.bal; last = o.last; } }; bool apart_ = false; // same sizes, so the copies do not allocate
   double rate_ = 48000; int most_ = 8, look_ = 8; TruePeak tp_; Planes pk_, ed_; BlockDelay d_, wait_; static constexpr int kEdge = 16; std::vector<One> one_;
 };
 class Limiter final : public DynBase {

@@ -39,11 +39,11 @@ private:
 class LevelDetector {
 public:
   void prepare(double rate) { rate_ = rate; reset(); }
-  void reset() { for (auto& a : a_) a.reset(); for (auto& m : m_) m = _mm_setzero_ps(); }
+  void reset() { for (auto& a : a_) a.reset(); for (auto& m : m_) m = _mm256_setzero_ps(); }
   void run(const float* const* x, int channels, int n, float* const* db, bool rms, float rmsMs = 10); // rms: average over that time
   static void link(float* const* db, int channels, int n, const float* amount); // 0..1 towards the loudest channel
 private:
-  double rate_ = 48000; dsp::Analytic4 a_[4]; __m128 m_[4];
+  double rate_ = 48000; dsp::Analytic8 a_[2]; __m256 m_[2];
 };
 // Attack, hold and release on gain reduction in dB. Attack and release are the times to cover 63% of the way.
 struct Ballistics {
