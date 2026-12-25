@@ -17,7 +17,7 @@ FilesState& files();
 std::vector<Recent> recentSessions(App& app); void addRecent(App& app, const std::string& path, const std::string& name, double rate); void dropRecent(App& app, const std::string& path);
 std::string sessionsFolder(App& app); std::string templatesFolder(App& app);
 void recoverLost(App& app, const Lost& l); void forgetLost(const Lost& l);
-void drawHome(App& app); void drawSaveDialog(App& app); void drawSafeDialog(App& app);
+void drawHome(App& app); void drawSaveDialog(App& app); void drawSafeDialog(App& app); void confirmSave(App& app); // confirmSave: what the Save button in the dialog does
 bool centredModal(const char* title, bool* open, float width, float height = 0); // begins a modal in the middle of the window; end with ImGui::EndPopup()
 extern const FileFilter kAudioFilter;
 } // namespace daw

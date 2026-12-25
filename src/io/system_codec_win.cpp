@@ -47,10 +47,12 @@ public:
     return got;
   }
 };
+// Wine stops a program that asks for its encoder list, because it has none.
+bool underWine() { static const bool w = GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "wine_get_version") != nullptr; return w; }
 GUID subtypeOf(Format f) { return f == Format::Mp3 ? MFAudioFormat_MP3 : MFAudioFormat_AAC; }
 // The encoder's own list is the only truth about what it can do; this takes the entry closest to the bit rate asked for.
 bool chooseType(Format f, int ch, double rate, int kbps, Com<IMFMediaType>& best) {
-  Com<IMFCollection> all; if (!startMf() || FAILED(MFTranscodeGetAudioOutputAvailableTypes(subtypeOf(f), MFT_ENUM_FLAG_ALL, nullptr, all.out()))) return false;
+  Com<IMFCollection> all; if (underWine() || !startMf() || FAILED(MFTranscodeGetAudioOutputAvailableTypes(subtypeOf(f), MFT_ENUM_FLAG_ALL, nullptr, all.out()))) return false;
   DWORD n = 0; all->GetElementCount(&n); double score = 1e18;
   for (DWORD k = 0; k < n; ++k) {
     Com<IUnknown> u; Com<IMFMediaType> t; if (FAILED(all->GetElement(k, u.out())) || FAILED(u->QueryInterface(IID_IMFMediaType, reinterpret_cast<void**>(t.out())))) continue;
