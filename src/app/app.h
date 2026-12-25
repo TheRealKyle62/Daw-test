@@ -25,6 +25,7 @@ public:
   // Messages
   void toast(const std::string& text, bool bad = false); void ask(const std::string& title, const std::string& text, const std::string& yes, std::function<void()> onYes);
   // Transport
+  std::function<void()> onTogglePlay; // set by the transport: play and stop with its rolls, count-in and play range
   void togglePlay(); void locate(int64_t s); int64_t cursor = 0; // where playback starts
   int64_t playhead() const; // what is being heard now, device and mixer delay taken off
   // Work off the main thread: work runs on a worker, done runs back here. progress is 0..1.

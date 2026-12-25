@@ -30,7 +30,7 @@ Panel* App::panel(const std::string& id) { for (auto& p : panels) if (p.id == id
 void App::show(const std::string& id) { if (auto* p = panel(id)) { p->open = true; ImGui::SetWindowFocus(p->title.c_str()); } }
 void App::toast(const std::string& t, bool bad) { toasts.push_back({t, bad, ImGui::GetTime() + (bad ? 8 : 4)}); if (toasts.size() > 5) toasts.erase(toasts.begin()); }
 void App::ask(const std::string& a, const std::string& b, const std::string& y, std::function<void()> f) { asks.push_back({a, b, y, std::move(f)}); }
-void App::togglePlay() { if (engine->playing()) engine->stop(); else { engine->locate(cursor); engine->play(); } }
+void App::togglePlay() { if (onTogglePlay) return onTogglePlay(); if (engine->playing()) engine->stop(); else { engine->locate(cursor); engine->play(); } }
 void App::locate(int64_t s) { cursor = std::max<int64_t>(0, s); engine->locate(cursor); }
 int64_t App::playhead() const { if (!engine->playing()) return cursor; return std::max<int64_t>(0, engine->position() - engine->stats.latency - device->latency()); }
 void App::job(const std::string& n, std::function<void(std::atomic<float>&, std::atomic<bool>&)> w, std::function<void()> d) {
