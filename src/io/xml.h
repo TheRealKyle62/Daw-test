@@ -1,5 +1,6 @@
 #pragma once
 // Just enough XML for iXML, DAWproject and friends. No outside entities, no schemas, a depth limit, and it never throws.
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <utility>
