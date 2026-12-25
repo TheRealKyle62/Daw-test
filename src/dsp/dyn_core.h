@@ -47,7 +47,7 @@ private:
 };
 // Attack, hold and release on gain reduction in dB. Attack and release are the times to cover 63% of the way.
 struct Ballistics {
-  float y = 0, slow = 0; int held = 0; void reset() { y = slow = 0; held = 0; }
+  float y = 0, slow = 0; int held = 0; bool operator==(const Ballistics&) const = default; void reset() { y = slow = 0; held = 0; }
   struct Times { float attack = 0, release = 0, slowUp = 0, slowDown = 0; int hold = 0; bool automatic = false; };
   static Times times(double rate, float attackMs, float releaseMs, float holdMs = 0, bool automatic = false);
   void run(const float* want, float* out, int n, const Times& t);
@@ -64,6 +64,8 @@ protected:
 private:
   int hopAt_ = 0; DynRec rec_;
 };
+// One gain can serve every channel only while they are fully linked and their histories agree; otherwise switching over would jump.
+template <class T> inline bool allSame(const T* s, int channels) { for (int c = 1; c < channels; ++c) if (!(s[c] == s[0])) return false; return true; }
 struct Knob { // a smoothed control as an array, one value per sample
   dsp::Smooth s; float v[kBlock]; bool still = true; void prepare(double rate, double ms = 15) { s.setTime(ms / 1000, rate); }
   const float* run(float to, int n, bool fresh) { s.target(to); if (fresh) s.snap(to); still = !s.fill(v, n); return v; }

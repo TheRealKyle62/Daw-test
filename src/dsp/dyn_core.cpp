@@ -26,7 +26,7 @@ void LevelDetector::run(const float* const* x, int channels, int n, float* const
     m_[g] = m; a_[g] = a; for (int c = 0; c < nc; ++c) { float* o = db[g * 4 + c]; for (int i = 0; i < n; ++i) o[i] = t[i][c]; mapBuf(o, o, n, [](__m256 v) { return _mm256_mul_ps(fastLog2(v), _mm256_set1_ps(.5f * kDbPerOct)); }, [](float v) { return fastLog2(v) * (.5f * kDbPerOct); }); }
   }
 }
-void LevelDetector::link(float* const* db, int channels, int n, const float* amount) { if (channels < 2) return; for (int i = 0; i < n; ++i) { float m = db[0][i]; for (int c = 1; c < channels; ++c) m = std::max(m, db[c][i]); for (int c = 0; c < channels; ++c) db[c][i] += amount[i] * (m - db[c][i]); } }
+void LevelDetector::link(float* const* db, int channels, int n, const float* amount) { if (channels < 2) return; for (int i = 0; i < n; ++i) { float m = db[0][i]; for (int c = 1; c < channels; ++c) m = std::max(m, db[c][i]); for (int c = 0; c < channels; ++c) db[c][i] = amount[i] >= 1 ? m : db[c][i] + amount[i] * (m - db[c][i]); } }
 Ballistics::Times Ballistics::times(double rate, float a, float r, float h, bool automatic) { Times t; t.attack = timeCoef(a / 1000., rate); t.automatic = automatic; t.release = timeCoef((automatic ? std::min(r, 80.f) : r) / 1000., rate); t.slowUp = timeCoef(.35, rate); t.slowDown = timeCoef(std::max(1.2, r / 1000. * 4), rate); t.hold = int(h * rate / 1000); return t; }
 void Ballistics::run(const float* want, float* out, int n, const Times& t) {
   float v = y, s = slow; int h = held;

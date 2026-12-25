@@ -29,7 +29,7 @@ public:
   void process(Block& b) override {
     const int n = b.frames, N = b.channels, lat = latency(); const float *th = th_.run(get(Thresh), n, fresh_), *sl = sl_.run(slope(get(Ratio)), n, fresh_), *kn = kn_.run(get(Knee) + .01f, n, fresh_), *rg = rg_.run(get(Range), n, fresh_), *mk = mk_.run(makeup(), n, fresh_), *mx = mx_.run(get(Mix) / 100, n, fresh_), *lk = lk_.run(get(Link) / 100, n, fresh_), *er = er_.run(on(Ear) ? 1.f : 0.f, n, fresh_); fresh_ = false;
     takeKey(b, key_); kf_.set(get(Hp), get(Lp)); kf_.run(key_.ptrs(), N, n); d_.set(lat); kd_.set(lat ? lat - std::min(lat, int(get(LookMs) * rate_ / 1000)) : 0); d_.run(b.ch, N, n); kd_.run(key_.ptrs(), N, n); for (int c = 0; c < N; ++c) std::memcpy(dry_[c], b.ch[c], sizeof(float) * size_t(n));
-    det_.run(key_.ptrs(), N, n, db_.ptrs(), choice(Detect) == 1); const bool one = lk_.still && lk[0] == 1; if (one) { float* m = db_[0]; for (int c = 1; c < N; ++c) for (int i = 0; i < n; ++i) m[i] = std::max(m[i], db_[c][i]); } else LevelDetector::link(db_.ptrs(), N, n, lk);
+    det_.run(key_.ptrs(), N, n, db_.ptrs(), choice(Detect) == 1); const bool one = lk_.still && lk[0] == 1 && allSame(bal_, N); if (one) { float* m = db_[0]; for (int c = 1; c < N; ++c) for (int i = 0; i < n; ++i) m[i] = std::max(m[i], db_[c][i]); } else LevelDetector::link(db_.ptrs(), N, n, lk);
     const auto t = Ballistics::times(rate_, get(Attack), get(Release), get(Hold), on(AutoRel)); alignas(32) float most[kBlock]{};
     for (int c = 0; c < N; ++c) {
       float* g = db_[one ? 0 : c]; if (c == 0 || !one) { for (int i = 0; i < n; ++i) { float o = g[i] - th[i], h = kn[i] * .5f, q = o + h, a = q <= 0 ? 0.f : o >= h ? sl[i] * o : sl[i] * q * q / (2 * kn[i]); g[i] = std::min(a, rg[i]); } bal_[c].run(g, g, n, t); for (int i = 0; i < n; ++i) { most[i] = std::max(most[i], g[i]); g[i] = mk[i] - g[i]; } gain_(g, n); if (one) for (int k = 1; k < N; ++k) bal_[k] = bal_[0]; }
@@ -63,7 +63,7 @@ public:
   void process(Block& b) override {
     const int n = b.frames, N = b.channels, lat = latency(), mode = choice(Mode); const float *th = th_.run(get(Thresh), n, fresh_), *rg = rg_.run(get(Range), n, fresh_), *lk = lk_.run(get(Link) / 100, n, fresh_), *er = er_.run(on(Ear) ? 1.f : 0.f, n, fresh_);
     takeKey(b, key_); kf_.set(get(Hp), get(Lp)); kf_.run(key_.ptrs(), N, n); d_.set(lat); kd_.set(lat ? lat - std::min(lat, int(get(LookMs) * rate_ / 1000)) : 0); d_.run(b.ch, N, n); kd_.run(key_.ptrs(), N, n); for (int c = 0; c < N; ++c) std::memcpy(dry_[c], b.ch[c], sizeof(float) * size_t(n));
-    det_.run(key_.ptrs(), N, n, db_.ptrs(), false); const bool one = lk_.still && lk[0] == 1; if (one) { float* m = db_[0]; for (int c = 1; c < N; ++c) for (int i = 0; i < n; ++i) m[i] = std::max(m[i], db_[c][i]); } else LevelDetector::link(db_.ptrs(), N, n, lk);
+    det_.run(key_.ptrs(), N, n, db_.ptrs(), false); const bool one = lk_.still && lk[0] == 1 && allSame(st_, N); if (one) { float* m = db_[0]; for (int c = 1; c < N; ++c) for (int i = 0; i < n; ++i) m[i] = std::max(m[i], db_[c][i]); } else LevelDetector::link(db_.ptrs(), N, n, lk);
     const float at = timeCoef(get(Attack) / 1000., rate_), re = timeCoef(get(Release) / 1000., rate_), hy = get(Hyst), ex = get(Ratio) - 1; const int hold = int(get(Hold) * rate_ / 1000) + int(rate_ * .002); alignas(32) float most[kBlock]{}; // 2 ms more, so slow bass does not chatter
     for (int c = 0; c < N; ++c) {
       float* g = db_[one ? 0 : c];
@@ -81,7 +81,7 @@ public:
     fresh_ = false; record(dry_.ptrs(), b.ch, N, n, most);
   }
 private:
-  struct St { float y = 0; bool open = false; int held = 0; }; double rate_ = 48000; bool fresh_ = true; Planes key_, db_, dry_; Knob th_, rg_, lk_, er_; KeyFilter kf_; LevelDetector det_; FadeDelay d_, kd_; St st_[kMaxCh];
+  struct St { float y = 0; bool open = false; int held = 0; bool operator==(const St&) const = default; }; double rate_ = 48000; bool fresh_ = true; Planes key_, db_, dry_; Knob th_, rg_, lk_, er_; KeyFilter kf_; LevelDetector det_; FadeDelay d_, kd_; St st_[kMaxCh];
 };
 REGISTER_PROC(Gate)
 }

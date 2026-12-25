@@ -51,11 +51,11 @@ void Oversampler::down(float* const* x, int channels, int n) {
 }
 
 namespace { struct PeakTaps { // phases p and 8-p mirror each other, so both come from one sum and one difference
-  static constexpr int T = TruePeak::kTaps; float s[4][T / 2], d[4][T / 2];
-  PeakTaps() { const double beta = kaiserBeta(76); for (int p = 1; p <= 4; ++p) { double h[T], sum = 0; for (int k = 0; k < T; ++k) { double x = k - T / 2 + p / 8.; h[k] = sinc(x) * kaiserAt((k - (T - 1) / 2. + (p / 8. - .5)) / (T / 2.), beta); sum += h[k]; } for (int k = 0; k < T / 2; ++k) { s[p - 1][k] = float((h[k] + h[T - 1 - k]) / sum / 2); d[p - 1][k] = float((h[k] - h[T - 1 - k]) / sum / 2); } } }
+  static constexpr int T = TruePeak::kTaps; float s[4][T / 2], d[4][T / 2], mid[T / 2]; // mid: the same filter on the samples themselves, from the centre outwards
+  explicit PeakTaps(double cut) { const double beta = kaiserBeta(62); for (int p = 1; p <= 4; ++p) { double h[T], sum = 0; for (int k = 0; k < T; ++k) { double x = k - T / 2 + p / 8.; h[k] = sinc(cut * x) * kaiserAt((k - (T - 1) / 2. + (p / 8. - .5)) / (T / 2.), beta); sum += h[k]; } for (int k = 0; k < T / 2; ++k) { s[p - 1][k] = float((h[k] + h[T - 1 - k]) / sum / 2); d[p - 1][k] = float((h[k] - h[T - 1 - k]) / sum / 2); } } double sum = 0; for (int k = 0; k < T / 2; ++k) { double v = sinc(cut * k) * kaiserAt(k / (T / 2.), beta); mid[k] = float(v); sum += k ? 2 * v : v; } for (float& v : mid) v = float(v / sum); }
 }; }
-void TruePeak::run(const float* const* x, int channels, int n, float* const* out) {
-  static const PeakTaps tp; constexpr int T = kTaps; alignas(32) float y[9][kOsBlock + 8], before[kOsBlock + 8];
+void TruePeak::run(const float* const* x, int channels, int n, float* const* out, float* const* edge) {
+  static const PeakTaps plain(1), under(0.94); const PeakTaps& tp = edge ? under : plain; constexpr int T = kTaps; alignas(32) float y[9][kOsBlock + 8], before[kOsBlock + 8];
   // A local peak is lifted to the top of the parabola through its neighbours.
   auto lift = [](__m256 a, __m256 m, __m256 z) {
     __m256 am = _mm256_andnot_ps(kSign, m), top = _mm256_and_ps(_mm256_cmp_ps(am, _mm256_andnot_ps(kSign, a), _CMP_GE_OQ), _mm256_cmp_ps(am, _mm256_andnot_ps(kSign, z), _CMP_GE_OQ)), e = _mm256_sub_ps(a, z), q = _mm256_andnot_ps(kSign, _mm256_sub_ps(_mm256_add_ps(m, m), _mm256_add_ps(a, z)));
@@ -64,6 +64,9 @@ void TruePeak::run(const float* const* x, int channels, int n, float* const* out
   for (int c = 0; c < channels; ++c) {
     float* b = h_[c]; std::memcpy(b + T, x[c], sizeof(float) * size_t(n)); const float *nw = b + T, *od = b + 1; // nw[i] is input i, od[i] the one T - 1 earlier
     std::memcpy(y[0], nw - T / 2, sizeof(float) * size_t(n)); std::memcpy(y[8], nw - T / 2 + 1, sizeof(float) * size_t(n));
+    if (edge) { // the points on the samples come from the filter too; what it leaves out is the edge. One further sample ends the last stretch
+      const float* mdl = nw - T / 2; float* v = y[0]; for (int i = 0; i < n; ++i) v[i] = tp.mid[0] * mdl[i]; for (int k = 1; k < T / 2; ++k) { const float g = tp.mid[k]; for (int i = 0; i < n; ++i) v[i] = __builtin_fmaf(g, mdl[i - k] + mdl[i + k], v[i]); } for (int i = 0; i < n; ++i) edge[c][i] = mdl[i] - v[i]; std::memcpy(y[8], y[0], sizeof(float) * size_t(n)); // the next stretch starts with that point
+    }
     for (int p = 1; p <= 4; ++p) {
       const float *cs = tp.s[p - 1], *cd = tp.d[p - 1]; int i = 0;
       for (; i + 8 <= n; i += 8) { __m256 s = _mm256_setzero_ps(), d = s; for (int k = 0; k < T / 2; ++k) { __m256 u = _mm256_loadu_ps(nw + i - k), v = _mm256_loadu_ps(od + i + k); s = _mm256_fmadd_ps(_mm256_broadcast_ss(cs + k), _mm256_add_ps(u, v), s); d = _mm256_fmadd_ps(_mm256_broadcast_ss(cd + k), _mm256_sub_ps(u, v), d); } _mm256_storeu_ps(y[p] + i, _mm256_add_ps(s, d)); if (p < 4) _mm256_storeu_ps(y[8 - p] + i, _mm256_sub_ps(s, d)); }

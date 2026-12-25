@@ -31,14 +31,17 @@ public:
 private:
   int f_ = 1, most_ = 1; HalfBand h_[3]; Planes b_[4], pad_; float* const* top_ = nullptr;
 };
-// Highest point the waveform reaches between samples (true peak), found at 8 times the rate and refined with a parabola: reads within 0.03 dB up to 0.45 of the rate.
+// Highest point the waveform reaches between samples (true peak), found at 8 times the rate and refined with a parabola: reads within 0.03 dB up to 0.46 of the rate.
+// Above that it rolls off, as converters and loudness meters do.
 class TruePeak {
 public:
-  static constexpr int kTaps = 48, kPhases = 8;
+  static constexpr int kTaps = 64, kPhases = 8;
   void prepare(int channels) { h_.resize(channels, size_t(kTaps + kOsBlock + 8)); }
   void reset() { h_.clear(); }
   static constexpr int delay() { return kTaps / 2; } // out[i] covers the stretch from input sample i - delay() to the next one. A peak within 1/16 of a sample before the start may count in either stretch, so look at two neighbours
-  void run(const float* const* x, int channels, int n, float* const* out); // peaks per channel, never below the samples themselves
+  // With edge given, sound above 0.44 of the rate is kept out of the peaks and its samples go to edge (same delay). Filters disagree about that sliver, and
+  // peak plus the edge's own size is a limit no filter can pass. For one tone the two add up to exactly its level. Limiters use this.
+  void run(const float* const* x, int channels, int n, float* const* out, float* const* edge = nullptr); // peaks per channel, never below the samples themselves
 private:
   Planes h_;
 };
