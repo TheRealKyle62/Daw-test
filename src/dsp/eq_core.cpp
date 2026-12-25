@@ -59,7 +59,21 @@ void EqBank::cell() { // decides what the next kEqCell samples do
   }
   fresh_ = false;
 }
-namespace { struct Lane { Svf8Coef c, d; Svf8* s; bool moving; }; }
+namespace {
+struct Lane { Svf8Coef c, d; Svf8* s; bool moving; };
+inline __m256 gather4(__m256 a, __m256 b, __m256 c, __m256 d) { auto lo = [](__m256 v) { return _mm256_castps256_ps128(v); }; return _mm256_set_m128(_mm_movelh_ps(lo(c), lo(d)), _mm_movelh_ps(lo(a), lo(b))); }
+// Four sections in a row for one or two channels, all in one register: section k works one sample behind section k - 1, so every step does useful work
+// in all eight lanes. The first and last three steps hold back the lanes that have no sample yet, which makes the result exactly that of one by one.
+void four(Lane* const* l, float (*fr)[8], int n) {
+  static const Lane none = [] { Lane x; x.c = spread(SvfCoef{}); return x; }(); static thread_local Svf8 junk[4]; const Lane* q[4]; Svf8* st[4]; for (int k = 0; k < 4; ++k) { q[k] = l[k] ? l[k] : &none; st[k] = l[k] ? l[k]->s : &junk[k]; if (!l[k]) st[k]->reset(); }
+  auto get = [&](__m256 Svf8Coef::* f) { return gather4(q[0]->c.*f, q[1]->c.*f, q[2]->c.*f, q[3]->c.*f); }; const Svf8Coef c{get(&Svf8Coef::a1), get(&Svf8Coef::a2), get(&Svf8Coef::a3), get(&Svf8Coef::m0), get(&Svf8Coef::m1), get(&Svf8Coef::m2)};
+  Svf8 s; s.s1 = gather4(st[0]->s1, st[1]->s1, st[2]->s1, st[3]->s1); s.s2 = gather4(st[0]->s2, st[1]->s2, st[2]->s2, st[3]->s2); __m256 y = _mm256_setzero_ps(); const __m256i up = _mm256_setr_epi32(0, 0, 0, 1, 2, 3, 4, 5);
+  auto shift = [&](__m256 in) { return _mm256_blend_ps(_mm256_permutevar8x32_ps(y, up), in, 3); }; auto put = [&](int i) { _mm_storel_pi(reinterpret_cast<__m64*>(fr[i]), _mm256_extractf128_ps(_mm256_permute_ps(y, 0xEE), 1)); };
+  auto edge = [&](int i) { alignas(32) int32_t m[8]; for (int k = 0; k < 4; ++k) m[2 * k] = m[2 * k + 1] = i >= k && i < n + k ? -1 : 0; const __m256 mask = _mm256_castsi256_ps(_mm256_load_si256(reinterpret_cast<__m256i*>(m))); const Svf8 old = s; y = s.tick(c, shift(i < n ? _mm256_load_ps(fr[i]) : _mm256_setzero_ps())); s.s1 = _mm256_blendv_ps(old.s1, s.s1, mask); s.s2 = _mm256_blendv_ps(old.s2, s.s2, mask); if (i >= 3) put(i - 3); };
+  int i = 0; for (; i < std::min(3, n + 3); ++i) edge(i); for (; i < n; ++i) { y = s.tick(c, shift(_mm256_load_ps(fr[i]))); put(i - 3); } for (; i < n + 3; ++i) edge(i);
+  alignas(32) float a[8], b[8]; _mm256_store_ps(a, s.s1); _mm256_store_ps(b, s.s2); for (int k = 0; k < 4; ++k) { st[k]->s1 = _mm256_setr_ps(a[2 * k], a[2 * k + 1], 0, 0, 0, 0, 0, 0); st[k]->s2 = _mm256_setr_ps(b[2 * k], b[2 * k + 1], 0, 0, 0, 0, 0, 0); }
+}
+}
 void EqBank::run(float* const* x, int channels, int from, int n, bool first) {
   if (first) { cell(); at_ = 0; }
   Lane ln[kEqBands * 4]; const int groups = (channels + 7) / 8; bool any = false; for (auto& b : b_) any |= b.live; if (!any) { at_ += n; return; }
@@ -77,7 +91,8 @@ void EqBank::run(float* const* x, int channels, int from, int n, bool first) {
       for (int a = 0; a < m;) {
         if (ln[a].moving) { Lane& l = ln[a++]; Svf8 s = *l.s; for (int i = 0; i < n; ++i) { const __m256 t = _mm256_set1_ps(float(at_ + i + 1)); auto at = [&](__m256 c, __m256 d) { return _mm256_fmadd_ps(d, t, c); }; Svf8Coef c{at(l.c.a1, l.d.a1), at(l.c.a2, l.d.a2), at(l.c.a3, l.d.a3), at(l.c.m0, l.d.m0), at(l.c.m1, l.d.m1), at(l.c.m2, l.d.m2)}; _mm256_store_ps(fr[i], s.tick(c, _mm256_load_ps(fr[i]))); } *l.s = s; continue; }
         int z = a; while (z < m && !ln[z].moving) ++z; // still sections go sample by sample through the whole row: the processor overlaps them
-        Svf8 s[kEqBands * 4]; for (int j = a; j < z; ++j) s[j] = *ln[j].s; for (int i = 0; i < n; ++i) { __m256 v = _mm256_load_ps(fr[i]); for (int j = a; j < z; ++j) v = s[j].tick(ln[j].c, v); _mm256_store_ps(fr[i], v); } for (int j = a; j < z; ++j) *ln[j].s = s[j]; a = z;
+        if (channels <= 2) for (; z - a >= 2; a = std::min(a + 4, z)) { Lane* l[4]; for (int j = 0; j < 4; ++j) l[j] = a + j < z ? &ln[a + j] : nullptr; four(l, fr, n); }
+        if (a >= z) continue; Svf8 s[kEqBands * 4]; for (int j = a; j < z; ++j) s[j] = *ln[j].s; for (int i = 0; i < n; ++i) { __m256 v = _mm256_load_ps(fr[i]); for (int j = a; j < z; ++j) v = s[j].tick(ln[j].c, v); _mm256_store_ps(fr[i], v); } for (int j = a; j < z; ++j) *ln[j].s = s[j]; a = z;
       }
       return m > 0;
     };
