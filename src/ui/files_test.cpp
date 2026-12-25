@@ -19,7 +19,7 @@ void codec(Log& l, const std::string& dir, Format f, int kbps, double rate) {
 }
 REGISTER_FEATURE(filesTestFeature) {
   app.add(Command{"test.files", "Test files", "", "", [&app] {
-    auto l = std::make_shared<Log>(); l->path = joinPath(app.settingsDir, "files-test.txt"); std::string dir = joinPath(app.settingsDir, "FilesTest"); removeFolder(dir); makeFolder(dir); auto end = [&app, l] { l->text += l->bad ? "FAILED\r\n" : "ALL GOOD\r\n"; saveFile(l->path, l->text); if (l->bad) app.settings.set("testFailed", true); };
+    app.settings.set("testFailed", false); auto l = std::make_shared<Log>(); l->path = joinPath(app.settingsDir, "files-test.txt"); std::string dir = joinPath(app.settingsDir, "FilesTest"); app.sessionPath.clear(); removeFolder(dir); makeFolder(dir); auto end = [&app, l] { l->text += l->bad ? "FAILED\r\n" : "ALL GOOD\r\n"; saveFile(l->path, l->text); if (l->bad) app.settings.set("testFailed", true); };
     app.doc.markSaved(); app.run("help.demo"); app.doc.edit("Change", [](Session& s) { s.edit(s.tracks[1]->id)->volDb = -7; return true; }); auto& f = files(); f.saveMode = 1; f.saveName = "Test: one"; f.saveFolder = dir; f.saveAudio = true;
     f.saveThen = [&app, l, dir, end] {
       l->say(app.sessionPath == joinPath(dir, "Test- one") && !app.doc.dirty(), "saved in " + app.sessionPath); l->say(listFolder(joinPath(app.sessionPath, "Audio"), false, true).size() == app.doc.s().media.size(), "every sound is in the Audio folder"); auto before = std::make_shared<std::string>(app.doc.s().toJson().dump());
