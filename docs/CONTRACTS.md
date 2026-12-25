@@ -49,4 +49,12 @@ BUILD=win-NAME scripts/shot.sh /tmp/x.png --demo --run some.command             
 
 Wine needs the clean environment that `winrun` sets. Look at every screen you make: open the PNG with Read. Tests live in `tests/<area>_<thing>.cpp` and must prove behaviour with numbers (null tests, measured level, frequency, timing), not only that nothing crashed.
 
-Work in your own git worktree and branch. Commit small. Leave your branch building with no warnings and all tests passing.
+## Sharing one folder
+
+Several people work in `/home/claude/daw-native` at the same time, on the one branch.
+
+- Change only files your brief says you own. Write each file so that it compiles every time you save it.
+- Use your own build folders. If someone else's unfinished file breaks your build, leave it out: `cmake ... -DSKIP='src/ui/edit|src/io/'` (a regular expression over paths). Do not fix or edit it. Build without SKIP before you finish.
+- Commit only your own files: `scripts/commit.sh "message" path [path...]`. It takes a lock and never touches anyone else's changes. Never run `git add -A`, `stash`, `reset`, `checkout`, `rebase`, `clean` or switch branch.
+- For a shared file, edit, build, test and commit in one go, so others see only the finished change.
+- Put scratch files in `/tmp/<your area>/`, never in the project.
