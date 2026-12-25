@@ -1,4 +1,5 @@
 #include "engine/engine.h"
+#include "core/midi_play.h"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -23,12 +24,11 @@ struct NodeState { std::shared_ptr<Meter> meter = std::make_shared<Meter>(); flo
 struct EdgeState { // delay line and gain ramp for one connection
   std::vector<float> ring; int len = 0, at = 0, ch = 0; float m[kMaxCh][kMaxCh]{}; bool fresh = true;
 };
-struct TimedEvent { int64_t t; Event e; };
 struct CompiledClip { Clip c; PcmPtr pcm; int64_t fadeIn, fadeOut; FadeCurve in, out; int64_t phase = 0, edgeIn = 0, edgeOut = 0; };
 struct ParamAuto { std::shared_ptr<ProcSlot> slot; int param; Curve pts; };
 struct Edge { int src = -1; bool pre = false, sidechain = false; int slotSide = -1; int delay = 0; float gain = 1; float pan = 0; Curve volA, panA, muteA; bool useTrackPan = false; std::shared_ptr<EdgeState> st; };
 struct GNode {
-  TrackPtr t; int ch = 2; std::vector<Edge> in; std::vector<int> outs; std::vector<CompiledClip> clips; std::vector<TimedEvent> ev; std::vector<std::shared_ptr<ProcSlot>> fx; std::vector<bool> byp; std::vector<std::shared_ptr<BypassDelay>> bd; std::vector<int> sideEdge; std::shared_ptr<EdgeState> hw; int hwDelay = 0;
+  TrackPtr t; int ch = 2; std::vector<Edge> in; std::vector<int> outs; std::vector<CompiledClip> clips; MidiEvents ev; std::vector<std::shared_ptr<ProcSlot>> fx; std::vector<bool> byp; std::vector<std::shared_ptr<BypassDelay>> bd; std::vector<int> sideEdge; std::shared_ptr<EdgeState> hw; int hwDelay = 0;
   std::vector<ParamAuto> pa; std::vector<const Curve*> vols, mutes; float baseDb = 0; bool baseMute = false; bool toHw = false; int lat = 0, preLat = 0; bool isInstr = false; int monitorIn = -1;
   std::shared_ptr<NodeState> st; std::atomic<int> pending{0};
   alignas(32) float pre[kMaxCh][kBlock]; alignas(32) float post[kMaxCh][kBlock]; float panEnd = 0;
@@ -80,30 +80,11 @@ void Engine::play() { cmds_.push({Cmd::Play, false, 0, 0}); }
 void Engine::stop() { cmds_.push({Cmd::Stop, false, 0, 0}); }
 void Engine::locate(int64_t p) { cmds_.push({Cmd::Locate, false, p, 0}); }
 void Engine::setLoop(bool on, int64_t a, int64_t b) { cmds_.push({Cmd::Loop, on && b - a >= 64, a, b}); }
-void Engine::midi(Id t, Event e) { live_.push({t, e}); }
+void Engine::midi(Id t, Event e) { std::lock_guard l(liveM_); live_.push({t, e}); }
 std::shared_ptr<Processor> Engine::processor(Id i) const { auto f = procs_.find(i); return f == procs_.end() ? nullptr : f->second->p; }
 std::shared_ptr<Meter> Engine::meter(Id t) const { auto f = nodes_.find(t); return f == nodes_.end() ? nullptr : f->second->meter; }
 int Engine::trackLatency(Id t) const { if (last_) for (auto& n : last_->n) if (n->t->id == t) return n->lat; return 0; }
 
-static void flattenMidi(GNode& g, const Session& s) {
-  uint64_t rnd = 0x9E3779B97F4A7C15ull;
-  for (auto& c : g.t->clips()) {
-    if (!c.midi || c.mute || c.len <= 0) continue;
-    int64_t reps = c.loopLen > 0 ? (c.len + c.loopLen - 1) / c.loopLen : 1;
-    for (int64_t r = 0; r < std::min<int64_t>(reps, 20000); ++r) {
-      int64_t base = c.start - c.offset + r * c.loopLen, a = c.start + r * c.loopLen, z = c.loopLen > 0 ? std::min(a + c.loopLen, c.end()) : c.end();
-      double b0 = s.tempo->samplesToBeats(base); auto at = [&](double b) { return s.tempo->beatsToSamples(b0 + b); };
-      for (auto& n : c.midi->notes) {
-        rnd ^= rnd << 13; rnd ^= rnd >> 7; rnd ^= rnd << 17; if (n.mute || (n.prob < 1 && float(rnd >> 40) / float(1 << 24) >= n.prob)) continue;
-        int64_t t = at(n.beat); if (t < a || t >= z) continue; int64_t e = std::min(std::max(at(n.beat + n.len), t + 1), z);
-        g.ev.push_back({t, {0, Event::On, n.ch, n.pitch, float(n.vel) / 127}}); g.ev.push_back({e, {0, Event::Off, n.ch, n.pitch, float(n.relVel) / 127}});
-      }
-      static const Event::Kind kinds[] = {Event::CC, Event::Bend, Event::Pressure, Event::PolyPressure, Event::Program};
-      for (auto& k : c.midi->ctl) if (k.kind < 5) { int64_t t = at(k.beat); if (t >= a && t < z) g.ev.push_back({t, {0, kinds[k.kind], k.ch, k.num, k.v}}); }
-    }
-  }
-  std::stable_sort(g.ev.begin(), g.ev.end(), [](auto& a, auto& b) { return a.t != b.t ? a.t < b.t : int(a.e.kind == Event::Off) > int(b.e.kind == Event::Off); });
-}
 void Engine::setSession(SessionPtr s) {
   collect(); problems_.clear();
   auto* G = new Graph; G->s = s; G->keep = s->tracks; G->law = float(s->extra["panLaw"].d(-3)); bool noFx = s->extra["safeMode"].b();
@@ -125,7 +106,7 @@ void Engine::setSession(SessionPtr s) {
     if (auto* c = laneOf(*t, "vol")) { n->vols.push_back(c); n->baseDb = 0; }
     if (auto* c = laneOf(*t, "mute")) { n->mutes.push_back(c); }
     Id v = t->vca; for (int k = 0; v && k < 16; ++k) { auto* x = s->track(v); if (!x || x->kind != TrackKind::Vca) break; if (auto* c = laneOf(*x, "vol")) n->vols.push_back(c); else n->baseDb += x->volDb; if (auto* c = laneOf(*x, "mute")) n->mutes.push_back(c); n->baseMute |= x->mute; v = x->vca; }
-    n->isInstr = t->kind == TrackKind::Instrument; if (n->isInstr) flattenMidi(*n, *s);
+    n->isInstr = t->kind == TrackKind::Instrument; if (n->isInstr) n->ev = trackMidi(*s, *t);
     if (t->monitor && t->input.rfind("in:", 0) == 0) n->monitorIn = atoi(t->input.c_str() + 3);
     for (auto& c : t->clips()) {
       if (c.mute || c.midi || !c.media || c.len <= 0) continue; auto pcm = pool_.get(c.media); if (!pcm || !pcm->frames) continue;
@@ -272,8 +253,8 @@ void Engine::runNode(int k) {
   if (n.isInstr) {
     if (tr_.jumped || !tr_.playing) { if (n.st->hold) { midi.add({0, Event::AllOff, 0, 0, 0}); n.st->hold = 0; } }
     if (tr_.playing) spans(n.preLat, [&](int64_t p, int at, int len) {
-      auto it = std::lower_bound(n.ev.begin(), n.ev.end(), p, [](auto& a, int64_t v) { return a.t < v; });
-      for (; it != n.ev.end() && it->t < p + len; ++it) { Event e = it->e; e.frame = int(it->t - p) + at; midi.add(e); n.st->hold = 1; }
+      auto it = n.ev->begin() + long(eventsFrom(*n.ev, p)); if (tr_.jumped && !at) chaseMidi(*n.ev, p, midi); // controllers as they stand here
+      for (; it != n.ev->end() && it->t < p + len; ++it) { Event e = it->e; e.frame = int(it->t - p) + at; midi.add(e); n.st->hold = 1; }
     });
     if (extraEvents_) for (int i = 0; i < extraEvents_; ++i) if (extra_[size_t(i)].track == n.t->id) { Event e = extra_[size_t(i)].e; e.frame = std::clamp(e.frame, 0, N - 1); midi.add(e); }
   }
@@ -314,7 +295,8 @@ void Engine::helper(std::stop_token st) {
 }
 void Engine::chunk(const float* const* in, int inCh, float* const* out, int outCh, int N) {
   in_ = in; inCh_ = inCh; n_ = N; if (cur_) { tr_.beat = cur_->s->tempo->samplesToBeats(tr_.pos); tr_.bpm = cur_->s->tempo->bpmAt(tr_.beat); auto m = cur_->s->tempo->meterAtBar(cur_->s->tempo->barAt(tr_.beat)); tr_.num = m.num; tr_.den = m.den; }
-  extraEvents_ = 0; Live l; while (extraEvents_ < int(extra_.size()) && live_.pop(l)) extra_[size_t(extraEvents_++)] = l;
+  extraEvents_ = 0; Live l; auto due = [&](Live& x) { if (x.e.frame < N || laterN_ >= int(later_.size())) { if (extraEvents_ < int(extra_.size())) extra_[size_t(extraEvents_++)] = x; } else { x.e.frame -= N; later_[size_t(laterN_++)] = x; } }; // live notes keep their place inside the device's request
+  { int k = laterN_; laterN_ = 0; for (int i = 0; i < k; ++i) { l = later_[size_t(i)]; due(l); } } if (!tr_.into) while (extraEvents_ < int(extra_.size()) && live_.pop(l)) due(l);
   if (auto* c = capture_.load(std::memory_order_acquire)) c->block(in, inCh, N, tr_);
   for (int c = 0; c < outCh; ++c) memset(out[c], 0, sizeof(float) * size_t(N)); if (!cur_ || cur_->n.empty()) return; Graph& g = *cur_; total_ = int(g.n.size());
   if (pool2_.empty() || total_ < 4) for (int k = 0; k < total_; ++k) runNode(k);
@@ -337,14 +319,14 @@ void Engine::process(const float* const* in, int inCh, float* const* out, int ou
     case Cmd::Stop: pend_ = true; pendPlay_ = false; break;
     case Cmd::Locate: if (!pend_) pendPlay_ = tr_.playing; pend_ = true; pendPos_ = std::max<int64_t>(0, c.a); break;
     case Cmd::Loop: loop_ = c.on; loopA_ = c.a; loopB_ = c.b; break; }
-  int at = 0; const float* ip[64]; float* op[kMaxCh];
+  int at = 0; const float* ip[64]; float* op[kMaxCh]; tr_.host = std::chrono::duration<double>(t0.time_since_epoch()).count();
   while (at < frames) {
     int N = std::min(kBlock, frames - at); bool leaving = false;
     if (pend_ && tr_.playing && !offline_) leaving = true; // fade what is playing for one block, then jump
     else if (pend_) { if (pendPos_ >= 0) tr_.pos = pendPos_; tr_.playing = pendPlay_; pendPos_ = -1; pend_ = false; tr_.jumped = true; wrapped_ = false; }
     if (tr_.playing) { N = int(std::min<int64_t>(N, kBlock - tr_.pos % kBlock)); if (loop_ && tr_.pos < loopB_) N = int(std::min<int64_t>(N, loopB_ - tr_.pos)); }
     for (int k = 0; k < inCh; ++k) ip[k] = in[k] + at; for (int k = 0; k < outCh; ++k) op[k] = out[k] + at;
-    gateA_ = tr_.jumped && tr_.playing && !offline_ ? 0.f : 1.f; gateB_ = leaving ? 0.f : 1.f; chunk(in ? ip : nullptr, in ? inCh : 0, op, outCh, N); tr_.jumped = false; at += N;
+    tr_.into = at; gateA_ = tr_.jumped && tr_.playing && !offline_ ? 0.f : 1.f; gateB_ = leaving ? 0.f : 1.f; chunk(in ? ip : nullptr, in ? inCh : 0, op, outCh, N); tr_.jumped = false; at += N;
     if (tr_.playing) { tr_.pos += N; if (loop_ && tr_.pos == loopB_) { tr_.pos = loopA_; wrapped_ = true; } }
     if (leaving) { if (pendPos_ >= 0) tr_.pos = pendPos_; tr_.playing = pendPlay_; pendPos_ = -1; pend_ = false; tr_.jumped = true; wrapped_ = false; }
   }

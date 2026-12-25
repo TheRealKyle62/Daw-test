@@ -20,7 +20,7 @@ struct EventList {
   void clear() { n = 0; }
   bool add(const Event& x) { if (n >= kMax) return false; int k = n++; while (k > 0 && e[k - 1].frame > x.frame) { e[k] = e[k - 1]; --k; } e[k] = x; return true; }
 };
-struct Transport { bool playing = false, offline = false, jumped = false; int64_t pos = 0; double beat = 0, bpm = 120, rate = 48000; int num = 4, den = 4; };
+struct Transport { bool playing = false, offline = false, jumped = false; int64_t pos = 0; double beat = 0, bpm = 120, rate = 48000; int num = 4, den = 4; double host = 0; int into = 0; }; // host: steady clock, in seconds, when the device asked for sound; into: frames already done of that request
 struct Block {
   float* const* ch; int channels; int frames;          // processed in place, up to kBlock frames
   const float* const* side = nullptr; int sideChannels = 0; // sidechain, or null

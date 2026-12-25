@@ -4,6 +4,7 @@
 #include "dsp/processor.h"
 #include "engine/pcm.h"
 #include <array>
+#include <mutex>
 #include <semaphore>
 #include <thread>
 #include <unordered_map>
@@ -33,7 +34,7 @@ public:
   void prepare(double rate, int outChannels);   // before the first process(), or while the device is stopped
   void setSession(SessionPtr s);
   void play(); void stop(); void locate(int64_t pos); void setLoop(bool on, int64_t a, int64_t b);
-  void midi(Id track, Event e);                 // live notes, played at the next block
+  void midi(Id track, Event e);                 // live notes, from any thread but the audio thread. Played e.frame samples into the next request from the device
   std::shared_ptr<Processor> processor(Id insert) const; // for editors and meters
   std::shared_ptr<Meter> meter(Id track) const;
   void setCapture(CaptureSink* s) { capture_.store(s, std::memory_order_release); }
@@ -56,13 +57,13 @@ private:
   Graph* cur_ = nullptr; std::atomic<Graph*> next_{nullptr}; Ring<Graph*, 256> trash_;
   std::shared_ptr<Graph> last_; // newest graph, for the main thread
   std::unordered_map<Id, std::shared_ptr<ProcSlot>> procs_; std::unordered_map<Id, std::shared_ptr<NodeState>> nodes_; std::unordered_map<std::string, std::shared_ptr<EdgeState>> edges_;
-  std::vector<std::string> problems_; Ring<Cmd, 256> cmds_; Ring<Live, 1024> live_;
+  std::vector<std::string> problems_; Ring<Cmd, 256> cmds_; Ring<Live, 1024> live_; std::mutex liveM_;
   std::atomic<CaptureSink*> capture_{nullptr}; std::atomic<bool> playing_{false}; std::atomic<int64_t> pos_{0};
   // audio thread
   Transport tr_; bool loop_ = false, wrapped_ = false; int64_t loopA_ = 0, loopB_ = 0; bool pend_ = false, pendPlay_ = false; int64_t pendPos_ = -1; float gateA_ = 1, gateB_ = 1;
   const float* const* in_ = nullptr; int inCh_ = 0, n_ = 0;
   // helpers
-  std::vector<std::jthread> pool2_; std::counting_semaphore<1024> wake_{0}; static constexpr int cap_ = 4096; std::unique_ptr<std::atomic<int>[]> ready_, left_; std::array<Live, 256> extra_{}; int extraEvents_ = 0;
+  std::vector<std::jthread> pool2_; std::counting_semaphore<1024> wake_{0}; static constexpr int cap_ = 4096; std::unique_ptr<std::atomic<int>[]> ready_, left_; std::array<Live, 256> extra_{}, later_{}; int extraEvents_ = 0, laterN_ = 0;
   alignas(64) std::atomic<int> rd_{0}; alignas(64) std::atomic<int> wr_{0}; alignas(64) std::atomic<int> done_{0}; alignas(64) std::atomic<int> inside_{0}; std::atomic<bool> open_{false}; int total_ = 0;
 };
 bool wouldFeedBack(const Session& s, Id from, Id to); // would sending from one track to another make a loop?
