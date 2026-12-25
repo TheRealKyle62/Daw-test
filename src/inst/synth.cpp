@@ -100,8 +100,8 @@ void Synth::process(Block& b) {
     for (size_t k = 0; k < soft_.size(); ++k) { float w = get(int(k)), &s = soft_[k]; s += (w - s) * (fresh_ ? 1.f : .09f); if (std::fabs(w - s) < 1e-4f * (std::fabs(w) + .01f)) s = w; }
     for (int k = 0; k < 3; ++k) { float q[4]; for (int j = 0; j < 4; ++j) q[j] = p(E1 + 4 * k + j); if (std::memcmp(q, ekey_[k], sizeof q) || fresh_) { std::memcpy(ekey_[k], q, sizeof q); ek_[k] = EnvK::make(q[0] * .001f, q[1] * .001f, q[2] * .01f, q[3] * .001f, cellSec_); } }
     for (int q = 0; q < 2; ++q) { int o = L1 + 6 * q; bool sy = on(o + 2); double f = sy ? 1 / divSeconds(choice(o + 3), t) : double(p(o + 1)); lfoInc_[q] = float(f * cellSec_); if (sy && t.playing) free_[q].place((t.beat + double(done_ / os_) / rate_ * bpmOf(t) / 60) / divBeats(choice(o + 3), t)); else free_[q].step(lfoInc_[q]); }
-    bool diff = false; for (size_t k = 0; k < latched_.size(); ++k) if (choice(int(k)) != latched_[k]) { if (fresh_ || !hard(int(k))) latched_[k] = choice(int(k)); else diff = true; }
-    if (diff) { gate_.set(0); if (gate_.still()) for (size_t k = 0; k < latched_.size(); ++k) latched_[k] = choice(int(k)); } else gate_.set(1);
+    bool diff = wantsDip(); for (size_t k = 0; k < latched_.size(); ++k) if (choice(int(k)) != latched_[k]) { if (fresh_ || !hard(int(k))) latched_[k] = choice(int(k)); else diff = true; }
+    if (diff) { gate_.set(0); if (gate_.still() || shownNone()) { for (size_t k = 0; k < latched_.size(); ++k) latched_[k] = choice(int(k)); dipped(); } } else gate_.set(1);
     fresh_ = false;
   };
   float gt[kBlock]; for (int at = 0; at < n;) {

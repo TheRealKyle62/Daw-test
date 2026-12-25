@@ -45,6 +45,7 @@ protected:
   virtual void block(const Transport& t) {}                                      // once per call of process()
   virtual bool hard(int k) const { return k == FType; }                          // switches that cannot glide. The sound dips for a few milliseconds while they change; read them with pick()
   int pick(int k) const { return latched_[size_t(k)]; }
+  virtual bool wantsDip() const { return false; } virtual void dipped() {}      // the same dip for something bigger, such as a new wavetable
   virtual void done() {} virtual bool alive(int slot) const { return slots_[slot].e[0].st != 0; }
   struct Glider { F8 v{}, d{}; void to(F8 x, F8 mask, F8 inv, bool start) { v = start ? sel(mask, x, v) : v; d = sel(mask, (x - v) * inv, d); } F8 next() { v = v + d; return v; } }; // one control for eight voices, moving in a straight line
   float p(int k) const { return soft_[size_t(k)]; } // a parameter, smoothed
@@ -54,6 +55,7 @@ protected:
 private:
   void handle(const Event& e); void noteOn(int ch, int key, float vel); void noteOff(int ch, int key); void quiet(bool now); void place(int s, int ch, int key, float vel, bool fresh, int layer = 0); void release(int s);
   void controls(int g, unsigned lanes, int left, bool start); void render(int n); template <int T> void filter(int g, int n, F8* l, F8* r); void output(int g, int n, const F8* l, const F8* r);
+  bool shownNone() const { for (auto& s : slots_) if (s.on) return false; return true; }
   float bendOf(int ch) const; std::vector<float> soft_; std::vector<int> latched_, dst_; Ramp gate_; EnvK ek_[3]; Lfo free_[2]; float lfoInc_[2]{}; int at_ = 0; uint32_t age_ = 0; bool fresh_ = true, pedal_ = false; float bend_[16]{}, press_[16]{}, slide_[16]{}, wheel_ = 0; int newest_ = 0;
   uint8_t stack_[128]{}, stackCh_[128]{}; int held_ = 0; JumpWatch jump_; Halve half_[2]; Ramp vol_, wid_; alignas(32) float sum_[2][kBlock * 2];
   Glider cut_[kGroups], res_[kGroups], drv_[kGroups], ampL_[kGroups], ampR_[kGroups], low_[kGroups]; F8 f_[kGroups][2][6]; std::atomic<int> shown_{0}; int done_ = 0; float m1_[kSlots]{}, ekey_[3][4]{}; std::atomic<float> envShown_[3]{};
