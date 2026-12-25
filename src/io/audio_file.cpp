@@ -79,7 +79,7 @@ std::unique_ptr<AudioSource> openAudio(const std::string& path, std::string* err
   if (!s && err) *err = e; return s;
 }
 bool looksLikeAudio(const std::string& p) { static const char* k[] = {"wav", "wave", "bwf", "rf64", "w64", "aif", "aiff", "aifc", "flac", "mp3", "ogg", "oga", "m4a", "aac", "wma"}; auto e = fileExt(p); for (auto* x : k) if (e == x) return true; return false; }
-std::vector<FormatInfo> writableFormats() { return {{Format::Wav, "WAV", "wav", true, ""}, {Format::Aiff, "AIFF", "aif", true, ""}, {Format::Flac, "FLAC", "flac", true, ""}, {Format::Mp3, "MP3", "mp3", false, systemCanWrite(Format::Mp3)}, {Format::Aac, "AAC", "m4a", false, systemCanWrite(Format::Aac)}}; }
+std::vector<FormatInfo> writableFormats() { static const std::vector<FormatInfo> all{{Format::Wav, "WAV", "wav", true, ""}, {Format::Aiff, "AIFF", "aif", true, ""}, {Format::Flac, "FLAC", "flac", true, ""}, {Format::Mp3, "MP3", "mp3", false, systemCanWrite(Format::Mp3)}, {Format::Aac, "AAC", "m4a", false, systemCanWrite(Format::Aac)}}; return all; }
 std::unique_ptr<AudioWriter> makeWriter(const WriteSpec& s, std::string* err) {
   auto bad = [&](const char* m) { if (err) *err = m; return nullptr; }; if (s.channels < 1 || s.channels > 64) return bad("That number of channels cannot be written."); bool plain = s.format == Format::Wav || s.format == Format::Aiff; if (plain && s.bits != 16 && s.bits != 24 && s.bits != 32) return bad("Choose 16-bit, 24-bit or 32-bit float.");
   if (!makeFolder(parentPath(s.path), err)) return nullptr; switch (s.format) { case Format::Wav: return makeWavWriter(s, err); case Format::Aiff: return makeAiffWriter(s, err); case Format::Flac: return makeFlacWriter(s, err); default: return makeSystemWriter(s, err); }
