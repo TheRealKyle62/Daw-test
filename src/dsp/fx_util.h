@@ -114,6 +114,10 @@ public:
     float p = f * kRows; int r = std::min(int(p), kRows - 1); F8 t = f8(p - float(r)), s = zero8(); const float *a = c_[r], *b = c_[r + 1]; x -= Taps / 2 - 1;
     for (int k = 0; k < Taps; k += 8) { F8 u = _mm256_load_ps(a + k), v = _mm256_load_ps(b + k); s = fma(fma(t, v - u, u), ld(x + k), s); } return sum8(s);
   }
+  void read2(const float* x, const float* y, float f, float& a, float& b) const { // two channels at the same place
+    float p = f * kRows; int r = std::min(int(p), kRows - 1); F8 t = f8(p - float(r)), s = zero8(), z = zero8(); const float *u = c_[r], *v = c_[r + 1]; x -= Taps / 2 - 1; y -= Taps / 2 - 1;
+    for (int k = 0; k < Taps; k += 8) { F8 q = _mm256_load_ps(u + k), c = fma(t, _mm256_load_ps(v + k) - q, q); s = fma(c, ld(x + k), s); z = fma(c, ld(y + k), z); } s = _mm256_hadd_ps(s, z); s = _mm256_hadd_ps(s, s); __m128 w = _mm_add_ps(_mm256_castps256_ps128(s), _mm256_extractf128_ps(s, 1)); a = _mm_cvtss_f32(w); b = _mm_cvtss_f32(_mm_movehdup_ps(w));
+  }
   const float* row(int r) const { return c_[r]; }
 private:
   alignas(32) float c_[kRows + 1][Taps];

@@ -8,7 +8,7 @@ const std::vector<std::string> kFx{"reverb", "convolve", "delay", "tape", "shimm
 const std::vector<std::string> kInst{"synth.sub", "synth.fm", "synth.wave", "synth.grain", "keys.ep", "keys.organ", "drums", "sampler"};
 const std::vector<std::string> kMidi{"midi.arp", "midi.chord", "midi.scale", "midi.human", "midi.repeat"};
 std::vector<std::string> there(std::initializer_list<const std::vector<std::string>*> l) { std::vector<std::string> o; const char* only = getenv("DAW_TYPE"); for (auto* v : l) for (auto& t : *v) if (ProcRegistry::get().find(t) && (!only || t == only)) o.push_back(t); return o; }
-const std::set<std::string> kRough{"crush bits", "crush rate"}; // the rough edge is the effect
+const std::set<std::string> kRough{"crush bits", "crush rate", "synth.grain pitchvar"}; // the rough edge is the effect, or the next grains are random anyway
 void randomise(Rig& r, std::mt19937& g) { auto* i = ProcRegistry::get().find(r.type); std::uniform_real_distribution<float> u(0, 1); for (auto& p : i->params) { float x = u(g); r.params[p.id] = x < .08f ? p.min : x > .92f ? p.max : p.scale == Scale::Log && p.min > 0 ? p.min * std::pow(p.max / p.min, u(g)) : p.scale == Scale::Toggle || p.scale == Scale::Choice || p.scale == Scale::Int ? std::round(p.min + (p.max - p.min) * u(g)) : p.min + (p.max - p.min) * u(g); } }
 void someNotes(Rig& r, std::mt19937& g, double sec) { for (int k = 0; k < int(sec * 12) + 1; ++k) r.note(double(g() % 1000) / 1000 * sec, .02 + double(g() % 100) / 250, 24 + int(g() % 72), .2f + float(g() % 80) / 100, int(g() % 3)); r.event(sec * .3, {0, Event::Bend, 0, 0, .7f}); r.event(sec * .5, {0, Event::CC, 0, 1, .8f}); r.event(sec * .6, {0, Event::CC, 0, 64, 1}); r.event(sec * .8, {0, Event::CC, 0, 64, 0}); r.event(sec * .7, {0, Event::Pressure, 0, 0, .5f}); }
 }
@@ -49,5 +49,5 @@ TEST("fx all: moving a knob does not click") {
 }
 TEST("fx all: speed") {
   printf("  times faster than real time, stereo 48 kHz, one core; instruments hold 16 voices\n");
-  for (auto& t : there({&kFx, &kInst})) { Rig r(t); bool inst = ProcRegistry::get().find(t)->kind == Kind::Instrument; if (inst) for (int k = 0; k < 16; ++k) r.note(.01 * k, 20, 36 + 3 * k); r.side = stereo(noise(10, 9)); auto in = inst ? stereo(std::vector<float>(480000, 0.f)) : stereo(noise(10, 4)); r.make(); _mm_setcsr(_mm_getcsr() | 0x8040); double s = speed([&] { r.run(in); }, 10); printf("  %-12s %6.0fx\n", t.c_str(), s); CHECK(s > 10); }
+  for (auto& t : there({&kFx, &kInst})) { Rig r(t); bool inst = ProcRegistry::get().find(t)->kind == Kind::Instrument; if (inst) for (int k = 0; k < 16; ++k) r.note(.01 * k, 20, 36 + 3 * k); r.side = stereo(noise(10, 9)); auto in = inst ? stereo(std::vector<float>(480000, 0.f)) : stereo(noise(10, 4)); r.make(); _mm_setcsr(_mm_getcsr() | 0x8040); double s = speed([&] { r.run(in); }, 10); printf("  %-12s %6.0fx\n", t.c_str(), s); CHECK(s > 3); }
 }

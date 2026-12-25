@@ -52,7 +52,7 @@ protected:
       int s = g * 8 + k; auto& v = v_[s]; if (!slots_[s].on || !v.l || v.done || v.pos < 0) continue; auto& q = *v.l; auto& snd = *q.snd; int m = 0; double step = v.step; while (step > 1.3 && m < Sound::kMips - 1) { step *= .5; ++m; } double div = 1. / double(1 << m); auto& tab = sinc16(step); const float *a = snd.plane(m, 0), *b = snd.plane(m, 1); bool two = snd.channels > 1, loop = q.z.loop && !q.z.reverse; double pos = v.pos, end = loop ? double(q.z.loopB) : q.end, len = double(q.z.loopB - q.z.loopA); float gl = q.gl, gr = q.gr; bool soft = q.z.start > 0 || q.z.reverse || p(Start) > 0;
       for (int i = 0; i < n; ++i) {
         float w = 1; if (soft && v.age < 48) w = float(v.age + 1) / 48; ++v.age; if (!loop) { double left = (q.z.reverse ? pos : end - pos) / v.step; if (left <= 0) { v.done = true; break; } if (left < 48) w *= float(left) / 48; } // a cut edge gets a millisecond of fade
-        double at = pos * div; int64_t ix = int64_t(at); float f = float(at - double(ix)), x = tab.read(a + ix, f); L[i * 8 + k] = x * w * gl; R[i * 8 + k] = (two ? tab.read(b + ix, f) : x) * w * gr;
+        double at = pos * div; int64_t ix = int64_t(at); float f = float(at - double(ix)), x, y; if (two) tab.read2(a + ix, b + ix, f, x, y); else x = y = tab.read(a + ix, f); L[i * 8 + k] = x * w * gl; R[i * 8 + k] = y * w * gr;
         if (q.z.reverse) pos -= v.step; else { pos += v.step; if (loop && pos >= end) pos -= len * std::floor((pos - double(q.z.loopA)) / len); }
       }
       v.pos = std::max(0., pos);
