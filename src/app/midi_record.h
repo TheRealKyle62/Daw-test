@@ -38,9 +38,8 @@ struct RecordControl {
   RecordPass pass; bool on = false;                  // on: recording, or rolling towards the punch-in point
   bool keeping() const;                              // true once the punch-in point has been reached
   void toggle(); void begin(); void finish();
-  // The transport's owner may replace these. rollFrom: where to start for a given punch-in point (pre-roll).
-  // startTransport: locate and play, for example after a count-in. By default playback starts at the punch-in point.
-  std::function<int64_t(int64_t from)> rollFrom;
+  // Playback starts through ui/transport.h startPlayback(), so pre-roll, post-roll and loop are the transport's own. Set this to
+  // start it another way, for example after a count-in.
   std::function<void(int64_t roll)> startTransport;
 private:
   friend void recordTick(App&);

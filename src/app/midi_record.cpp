@@ -1,5 +1,6 @@
 // The record button, and the hub that lets several listeners share the engine's capture hook. See midi_record.h.
 #include "app/midi_record.h"
+#include "ui/transport.h"
 #include "imgui.h"
 #include <algorithm>
 namespace daw {
@@ -25,7 +26,7 @@ struct LoopWatch final : CaptureSink { // sees the transport go round exactly, w
 LoopWatch g_watch;
 }
 bool RecordControl::keeping() const { return on && rolled_ && (pass.onTheFly || g_watch.rounds > 0 || App::get().playhead() >= pass.from); }
-void RecordControl::toggle() { if (on) finish(); else begin(); }
+void RecordControl::toggle() { if (!on) { begin(); return; } finish(); if (!pass.onTheFly && App::get().engine->playing()) stopPlayback(App::get()); }
 void RecordControl::begin() {
   if (on) return; App& app = App::get(); std::vector<size_t> go;
   for (size_t k = 0; k < clients.size(); ++k) if (clients[k].armed && clients[k].armed()) go.push_back(k);
@@ -33,19 +34,19 @@ void RecordControl::begin() {
   for (size_t k : go) if (clients[k].problem) if (auto why = clients[k].problem(); !why.empty()) { app.toast(why, true); return; }
   pass = {}; pass.number = ++count_; pass.undoKey = "record" + std::to_string(count_); pass.onTheFly = app.engine->playing();
   if (pass.onTheFly) pass.from = pass.roll = app.playhead();
-  else { pass.from = app.cursor; if (app.sel.range()) { pass.from = app.sel.a; pass.to = app.sel.b; } pass.roll = rollFrom ? std::clamp<int64_t>(rollFrom(pass.from), 0, pass.from) : pass.from; }
+  else { auto o = playOptions(app.doc.s()); auto plan = planPlay(app.doc.s(), o, app.cursor, app.sel.a, app.sel.b); int64_t a = o.own ? o.a : app.sel.a, b = o.own ? o.b : app.sel.b; pass.from = b > a ? a : app.cursor; pass.to = b > a ? b : 0; pass.roll = std::min(plan.from, pass.from); } // the play range or selection is the punch range, with the transport's own pre-roll and loop
   g_watch.rounds = 0; g_watch.next = pass.roll; started_ = go; on = true; rolled_ = pass.onTheFly;
   for (size_t k : go) if (clients[k].start) clients[k].start(pass);
   if (pass.onTheFly) return;
-  if (startTransport) startTransport(pass.roll); else { app.engine->locate(pass.roll); app.engine->play(); }
+  if (startTransport) startTransport(pass.roll); else startPlayback(app);
 }
 void RecordControl::finish() {
   if (!on) return; on = false; App& app = App::get();
   // Where the listener was when it stopped: the last block played, less what was still on its way to the speakers.
   int64_t end = g_watch.next - app.engine->stats.latency - app.device->latency(); pass.rounds = g_watch.rounds.load(std::memory_order_acquire);
   if (int64_t a = g_watch.a, b = g_watch.b; pass.rounds > 0 && end < a) { end += b - a; --pass.rounds; }
+  if (pass.to > 0 && !pass.rounds && g_watch.next >= pass.to) end = pass.to; // the transport stops as soon as the last sample is mixed
   pass.end = std::max(pass.from, pass.to > 0 && !pass.rounds ? std::min(end, pass.to) : end);
-  if (!pass.onTheFly && app.engine->playing()) app.engine->stop();
   auto s = started_; started_.clear(); for (size_t k : s) if (k < clients.size() && clients[k].stop) clients[k].stop(pass);
 }
 void recordTick(App& app) {
