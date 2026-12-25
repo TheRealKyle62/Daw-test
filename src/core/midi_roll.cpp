@@ -4,7 +4,7 @@ namespace daw {
 void limitRoll(RollView& v, double h) { v.ppb = std::clamp(v.ppb, .05, 8000.0); v.row = std::clamp(v.row, 3.0, 40.0); double rows = h / v.row; v.top = std::clamp(v.top, std::min(128.0, rows), 128.0); }
 void zoomRoll(RollView& v, double f, double x) { double b = rollBeat(v, x); v.ppb = std::clamp(v.ppb * f, .05, 8000.0); v.left = b - x / v.ppb; }
 void zoomRows(RollView& v, double f, double y) { double p = v.top - y / v.row; v.row = std::clamp(v.row * f, 3.0, 40.0); v.top = p + y / v.row; }
-void fitRoll(RollView& v, double a, double z, int lo, int hi, double w, double h) { double len = std::max(z - a, .25); v.ppb = w / (len * 1.04); v.left = a - len * .02; v.row = std::clamp(h / (hi - lo + 5.0), 6.0, 16.0); v.top = (lo + hi + 1) / 2.0 + h / v.row / 2; limitRoll(v, h); }
+void fitRoll(RollView& v, double a, double z, int lo, int hi, double w, double h) { double len = std::max(z - a, .25); v.ppb = w / (len * 1.04); v.left = a - len * .02; v.row = std::clamp(h / (hi - lo + 3.0), 4.5, 16.0); v.top = (lo + hi + 1) / 2.0 + h / v.row / 2; limitRoll(v, h); }
 RollHit hitRoll(const Session& s, const std::vector<Id>& clips, const RollView& v, double x, double y, double edge) {
   RollHit r; r.beat = rollBeat(v, x); r.pitch = rollPitch(v, y);
   for (Id id : clips) {
