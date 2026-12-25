@@ -1,0 +1,7 @@
+# Dynamics, EQ, meters, DSP toolbox and the effect window
+You own `src/dsp/common/*`, `src/dsp/{dyn,eq,util,meter}_*`, `src/ui/fx*`, `tests/dsp_*`. Codes: FX-01 to FX-14 and FX-29 to FX-36.
+
+- First hour: commit `src/dsp/common`: AVX2 real FFT to 65536, stable modulated filters, smoothing, envelope followers, 2x, 4x and 8x oversampling with exact latency, delay lines, windows, fast log2 and exp2 with stated error, lock-free audio-to-screen snapshots.
+- Type ids, exactly: `comp limiter gate deess multiband buscomp transient dyneq eq filter lineq autofilter eqmatch speaker width siggen loudness spectrum phase tuner reference`.
+- Stand next to good commercial plugins. Prove: static curves within 0.1 dB, timing, EQ response, limiter never over on true peak, crossovers null, aliasing level, no zipper noise, latency nulls, same output for any block split, no NaN over random settings at all rates and 1 to 16 channels. Table of speed for each as a multiple of real time, stereo, 48 kHz. Optimise the slow ones.
+- `fx.open` opens the insert in `app.settings["fxTarget"]`; several windows at once. A good automatic layout from `ParamInfo` for every processor, typed values, fine drag, undo with a merge key, live automated values, presets (factory and user, tags, favourites, search), A/B, sidechain choice, latency. Custom displays for EQ, dynamics, meters. Commit early a small documented hook in `src/ui/fx.h` for other people's custom displays by type id. Hosted plugins will use this window later.
