@@ -21,7 +21,7 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
   case WM_SIZE: if (w != SIZE_MINIMIZED) { g_w = LOWORD(l); g_h = HIWORD(l); } return 0;
   case WM_SYSCOMMAND: if ((w & 0xfff0) == SC_KEYMENU) return 0; break;
   case WM_DROPFILES: { auto d = HDROP(w); UINT n = DragQueryFileW(d, ~0u, nullptr, 0); wchar_t p[4096]; for (UINT k = 0; k < n; ++k) if (DragQueryFileW(d, k, p, 4096)) { bool ok = false; std::string s = narrow(p); for (auto& f : App::get().importers) if ((ok = f(s, 0, App::get().cursor))) break; if (!ok) App::get().toast("This kind of file cannot be imported: " + s, true); } DragFinish(d); return 0; }
-  case WM_CLOSE: if (App::get().doc.dirty()) App::get().ask("Quit without saving?", "Changes since the last save will be lost.", "Quit", [] { App::get().quit = true; }); else App::get().quit = true; return 0;
+  case WM_CLOSE: if (App::get().run("file.quit")) return 0; if (App::get().doc.dirty()) App::get().ask("Quit without saving?", "Changes since the last save will be lost.", "Quit", [] { App::get().quit = true; }); else App::get().quit = true; return 0;
   case WM_DESTROY: PostQuitMessage(0); return 0;
   }
   return DefWindowProcW(h, m, w, l);
