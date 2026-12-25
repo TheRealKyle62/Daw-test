@@ -2,6 +2,7 @@
 // Delay lines. Memory comes from prepare(); everything else is safe on the audio thread.
 #include "dsp/common/buffer.h"
 namespace daw::dsp {
+constexpr int kBlockMax = 1024;
 class BlockDelay { // whole samples, several channels, any block up to 1024. Delay 0 passes straight through
 public:
   void prepare(int channels, int most) { size_t n = 1; while (n < size_t(most) + 1024) n *= 2; b_.resize(channels, n); mask_ = n - 1; most_ = most; d_ = std::min(d_, most); w_ = 0; }

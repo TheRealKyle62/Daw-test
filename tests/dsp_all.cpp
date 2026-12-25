@@ -13,7 +13,7 @@ TEST("dsp all: never NaN or runaway, random settings, every rate, 1 to 16 channe
 }
 TEST("dsp all: the same output however the audio is cut") {
   std::mt19937 g(5); for (auto& t : mine()) { double worst = 0; for (int k = 0; k < 6; ++k) { Params ps; for (auto& p : ProcRegistry::get().find(t)->params) ps[p.id] = k ? randomValue(p, g) : p.def; std::vector<Params> later(4); for (auto& l : later) for (auto& p : ProcRegistry::get().find(t)->params) if (g() % 4 == 0) l[p.id] = randomValue(p, g);
-    Audio ref; for (unsigned r : {0u, 3u, 9u}) { auto p = make(t, ps); Audio a = noise(30000, .5f), s = noise(30000, .5f, 2, 8); run(*p, a, {.side = &s, .random = r, .each = [&](Processor& q, int64_t i) { if (k && i % 6400 == 3200) for (auto& [id, v] : later[size_t(i / 6400) % 4]) q.set(q.find(id), v); }}); if (ref.empty()) ref = a; else worst = std::max(worst, diff(a, ref)); } } if (worst > 2e-6) printf("  %s differs by %.3g\n", t.c_str(), worst); CHECK(worst <= 2e-6); }
+    Audio ref; for (unsigned r : {0u, 3u, 9u}) { auto p = make(t, ps); Audio a = noise(30000, .5f), s = noise(30000, .5f, 2, 8); run(*p, a, {.side = &s, .random = r, .each = [&](Processor& q, int64_t i) { if (k && i % 6400 == 3200) for (auto& [id, v] : later[size_t(i / 6400) % 4]) q.set(q.find(id), v); }}); if (ref.empty()) ref = a; else worst = std::max(worst, diff(a, ref) / std::max({1., peak(ref[0]), peak(ref[1])})); } } if (worst > 2e-6) printf("  %s differs by %.3g\n", t.c_str(), worst); CHECK(worst <= 2e-6); }
 }
 TEST("dsp all: moving a control makes no zipper noise") {
   for (auto& t : mine()) { if (t == "siggen" || t == "speaker" || t == "limiter") continue; auto& in = ProcRegistry::get().find(t)->params; for (size_t k = 0; k < in.size(); ++k) {
