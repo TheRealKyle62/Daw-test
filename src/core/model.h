@@ -84,4 +84,9 @@ using SessionPtr = std::shared_ptr<const Session>;
 Json trackToJson(const Track& t); Track trackFromJson(const Json& j);
 Json clipToJson(const Clip& c); Clip clipFromJson(const Json& j);
 void sortClips(std::vector<Clip>& c);
+// Three things a cut can leave behind. They live in Clip::extra and are read only through these, so every part of the program agrees.
+int64_t loopPhase(const Clip& c);         // "phase": how far into its first round a looped clip starts
+struct FadeCurve { Shape shape = Shape::Linear; float a = 0, b = 1; std::vector<float> own; float at(float x) const; }; // a..b: the part kept when a fade was cut in two; own: a drawn curve, evenly spaced
+FadeCurve fadeCurve(const Clip& c, bool in); // "fadeIn", "fadeOut": {"a", "b", "own"}. at() rises 0..1, a fade out reads it backwards
+bool joins(const Clip& a, const Clip& b); // b carries on with the very next sample of a, so the seam needs no fade
 } // namespace daw

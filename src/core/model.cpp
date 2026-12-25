@@ -41,6 +41,20 @@ Track& Session::add(Track t, int at) {
 const Media* Session::findMedia(Id id) const { for (auto& m : media) if (m->id == id) return m.get(); return nullptr; }
 int64_t Session::end() const { int64_t e = 0; for (auto& t : tracks) for (auto& c : t->clips()) e = std::max(e, c.end()); return e; }
 void sortClips(std::vector<Clip>& c) { std::stable_sort(c.begin(), c.end(), [](auto& a, auto& b) { return a.start < b.start; }); }
+int64_t loopPhase(const Clip& c) { return c.loopLen > 0 ? std::clamp<int64_t>(c.extra["phase"].i(), 0, c.loopLen - 1) : 0; }
+float FadeCurve::at(float x) const {
+  x = a + (b - a) * x; if (own.size() < 2) return shapeAt(shape, x);
+  float p = std::clamp(x, 0.f, 1.f) * float(own.size() - 1); size_t k = std::min(size_t(p), own.size() - 2); return own[k] + (own[k + 1] - own[k]) * (p - float(k));
+}
+FadeCurve fadeCurve(const Clip& c, bool in) {
+  FadeCurve f; f.shape = in ? c.in.shape : c.out.shape; const Json& j = c.extra[in ? "fadeIn" : "fadeOut"]; if (!j.isObj()) return f;
+  f.a = std::clamp(j["a"].f(0), 0.f, 1.f); f.b = std::clamp(j["b"].f(1), 0.f, 1.f); for (auto& v : j["own"].arr()) f.own.push_back(std::clamp(v.f(), 0.f, 1.f)); return f;
+}
+bool joins(const Clip& a, const Clip& b) {
+  if (a.end() != b.start || a.media != b.media || a.reverse != b.reverse || a.loopLen != b.loopLen) return false;
+  if (a.loopLen > 0) return a.offset == b.offset && (loopPhase(a) + a.len) % a.loopLen == loopPhase(b);
+  return a.reverse ? a.offset == b.offset + b.len : a.offset + a.len == b.offset;
+}
 
 static Json curveJ(const Curve& c) { Json a = Json::array(); for (auto& p : c) a.push(Json::array().push(p.t).push(p.v).push(int(p.shape))); return a; }
 static Shape shapeOf(int64_t v) { return v >= 0 && v <= int(Shape::Hold) ? Shape(v) : Shape::Linear; }

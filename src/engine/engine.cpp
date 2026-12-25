@@ -24,7 +24,7 @@ struct EdgeState { // delay line and gain ramp for one connection
   std::vector<float> ring; int len = 0, at = 0, ch = 0; float m[kMaxCh][kMaxCh]{}; bool fresh = true;
 };
 struct TimedEvent { int64_t t; Event e; };
-struct CompiledClip { Clip c; PcmPtr pcm; int64_t fadeIn, fadeOut; Shape shIn, shOut; };
+struct CompiledClip { Clip c; PcmPtr pcm; int64_t fadeIn, fadeOut; FadeCurve in, out; int64_t phase = 0, edgeIn = 0, edgeOut = 0; };
 struct ParamAuto { std::shared_ptr<ProcSlot> slot; int param; Curve pts; };
 struct Edge { int src = -1; bool pre = false, sidechain = false; int slotSide = -1; int delay = 0; float gain = 1; float pan = 0; Curve volA, panA, muteA; bool useTrackPan = false; std::shared_ptr<EdgeState> st; };
 struct GNode {
@@ -129,13 +129,13 @@ void Engine::setSession(SessionPtr s) {
     if (t->monitor && t->input.rfind("in:", 0) == 0) n->monitorIn = atoi(t->input.c_str() + 3);
     for (auto& c : t->clips()) {
       if (c.mute || c.midi || !c.media || c.len <= 0) continue; auto pcm = pool_.get(c.media); if (!pcm || !pcm->frames) continue;
-      n->clips.push_back({c, pcm, std::min(c.in.len, c.len), std::min(c.out.len, c.len), c.in.shape, c.out.shape});
+      n->clips.push_back({c, pcm, std::min(c.in.len, c.len), std::min(c.out.len, c.len), fadeCurve(c, true), fadeCurve(c, false), loopPhase(c)});
     }
     sort(n->clips.begin(), n->clips.end(), [](auto& a, auto& b) { return a.c.start < b.c.start; });
-    for (size_t k = 0; k < n->clips.size(); ++k) { // a bare edge clicks, so it gets 32 samples of fade unless the next clip carries straight on
-      auto& c = n->clips[k]; auto joins = [&](const Clip& a, const Clip& b) { return a.end() == b.start && a.media == b.media && a.offset + a.len == b.offset && !a.reverse && !b.reverse && !a.loopLen && !b.loopLen; };
-      bool l = false, r = false; if (k) l = joins(n->clips[k - 1].c, c.c); if (k + 1 < n->clips.size()) r = joins(c.c, n->clips[k + 1].c);
-      int64_t e = std::min<int64_t>(32, c.c.len / 2); if (!c.fadeIn && !l && c.c.offset > 0) { c.fadeIn = e; c.shIn = Shape::Linear; } if (!c.fadeOut && !r && c.c.offset + c.c.len < c.pcm->frames) { c.fadeOut = e; c.shOut = Shape::Linear; }
+    for (size_t k = 0; k < n->clips.size(); ++k) { // a bare edge clicks, so it gets a short fade (32 samples unless the session says otherwise) unless the file itself starts or ends there or the next clip carries straight on
+      auto& c = n->clips[k]; const Clip& x = c.c; bool l = k && joins(n->clips[k - 1].c, x), r = k + 1 < n->clips.size() && joins(x, n->clips[k + 1].c);
+      int64_t e = std::min<int64_t>(std::clamp<int64_t>(s->extra["edgeFade"].i(32), 0, 4800), x.len / 2), span = x.loopLen > 0 ? x.loopLen : x.len, f = x.offset + c.phase, z = x.offset + (x.loopLen > 0 ? (c.phase + x.len - 1) % span : x.len - 1); if (x.reverse) { f = c.pcm->frames - 1 - (2 * x.offset + span - 1 - f); z = c.pcm->frames - 1 - (2 * x.offset + span - 1 - z); }
+      if (!l && f > 0 && (!c.fadeIn || c.in.at(0) > 0)) c.edgeIn = e; if (!r && z < c.pcm->frames - 1 && (!c.fadeOut || c.out.at(0) > 0)) c.edgeOut = e;
     }
     for (auto& i : t->inserts) {
       std::shared_ptr<ProcSlot> sl; if (auto f = procs_.find(i.id); f != procs_.end() && f->second->type == i.type && f->second->channels == n->ch && f->second->rate == rate_) sl = f->second;
@@ -207,7 +207,7 @@ void Engine::setSession(SessionPtr s) {
 void Engine::collect() {
   Graph* g; while (trash_.pop(g)) delete g;
   if (!last_ || offline_) return; int64_t p = position(), w = int64_t(rate_ * 2);
-  for (auto& n : last_->n) for (auto& c : n->clips) if (c.c.end() > p && c.c.start < p + w && !c.c.reverse && !c.c.loopLen) c.pcm->want(c.c.offset + std::max<int64_t>(0, p - c.c.start), w);
+  for (auto& n : last_->n) for (auto& c : n->clips) if (c.c.end() > p && c.c.start < p + w) { int64_t at = std::max<int64_t>(0, p - c.c.start); if (c.c.loopLen > 0) c.pcm->want(c.c.offset, std::min(c.c.loopLen, w)); else c.pcm->want(c.c.reverse ? c.c.offset + c.c.len - at - w : c.c.offset + at, w); }
 }
 
 void Engine::renderClips(Graph& g, int k, float* const* ch, int64_t pos, int frames) {
@@ -220,8 +220,10 @@ void Engine::renderClips(Graph& g, int k, float* const* ch, int64_t pos, int fra
     if (!c.gain.empty()) { // read on the same fixed grid as automation
       for (int i = 0; i < len;) { int64_t t = pos + a + i, t0 = t - ((t % kBlock) + kBlock) % kBlock; int m = int(std::min<int64_t>(len - i, t0 + kBlock - t)); float g0 = dbToGain(curveAt(c.gain, t0 - c.start, 0)), d = (dbToGain(curveAt(c.gain, t0 + kBlock - c.start, 0)) - g0) / kBlock; for (int j = 0; j < m; ++j) gn[i + j] *= g0 + d * float(t - t0 + j); i += m; }
     }
-    if (r0 < cc.fadeIn) for (int i = 0; i < len && r0 + i < cc.fadeIn; ++i) gn[i] *= shapeAt(cc.shIn, (float(r0 + i) + 0.5f) / float(cc.fadeIn));
-    int64_t fo = c.len - cc.fadeOut; if (r0 + len > fo) for (int i = int(std::max<int64_t>(0, fo - r0)); i < len; ++i) gn[i] *= shapeAt(cc.shOut, (float(c.len - (r0 + i)) - 0.5f) / float(cc.fadeOut));
+    if (r0 < cc.fadeIn) for (int i = 0; i < len && r0 + i < cc.fadeIn; ++i) gn[i] *= cc.in.at((float(r0 + i) + 0.5f) / float(cc.fadeIn));
+    int64_t fo = c.len - cc.fadeOut; if (r0 + len > fo) for (int i = int(std::max<int64_t>(0, fo - r0)); i < len; ++i) gn[i] *= cc.out.at((float(c.len - (r0 + i)) - 0.5f) / float(cc.fadeOut));
+    for (int i = 0; i < len && r0 + i < cc.edgeIn; ++i) gn[i] *= (float(r0 + i) + 0.5f) / float(cc.edgeIn);
+    for (int i = int(std::max<int64_t>(0, c.len - cc.edgeOut - r0)); i < len; ++i) gn[i] *= (float(c.len - (r0 + i)) - 0.5f) / float(cc.edgeOut);
     const Pcm& p = *cc.pcm; int sc = p.channels;
     auto put = [&](int i, int64_t src, int cnt, int step) { // cnt frames from src
       if (step > 0) { if (src < 0) { int d = int(std::min<int64_t>(cnt, -src)); i += d; src += d; cnt -= d; } if (src + cnt > p.frames) cnt = int(std::max<int64_t>(0, p.frames - src)); }
@@ -233,7 +235,7 @@ void Engine::renderClips(Graph& g, int k, float* const* ch, int64_t pos, int fra
       else for (int q = 0; q < std::min(sc, n.ch); ++q) { float* o = ch[q] + i; for (int j = 0; j < cnt; ++j) o[j] += s[j * st + q] * gg[j]; }
     };
     if (c.loopLen <= 0) { if (!c.reverse) put(a, c.offset + r0, len, 1); else put(a, c.offset + c.len - 1 - r0, len, -1); }
-    else for (int i = 0; i < len;) { int64_t in = (r0 + i) % c.loopLen; int m = int(std::min<int64_t>(len - i, c.loopLen - in)); if (!c.reverse) put(a + i, c.offset + in, m, 1); else put(a + i, c.offset + c.loopLen - 1 - in, m, -1); i += m; }
+    else for (int i = 0; i < len;) { int64_t in = (r0 + cc.phase + i) % c.loopLen; int m = int(std::min<int64_t>(len - i, c.loopLen - in)); if (!c.reverse) put(a + i, c.offset + in, m, 1); else put(a + i, c.offset + c.loopLen - 1 - in, m, -1); i += m; }
   }
 }
 void Engine::runNode(int k) {
