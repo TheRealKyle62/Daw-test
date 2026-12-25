@@ -57,6 +57,7 @@ namespace { struct PeakTaps { // phases p and 8-p mirror each other, so both com
 }; }
 void TruePeak::run(const float* const* x, int channels, int n, float* const* out, float* const* edge) {
   static const PeakTaps plain(1), under(0.94); const PeakTaps& tp = edge ? under : plain; constexpr int T = kTaps; alignas(32) float y[9][kOsBlock + 8], before[kOsBlock + 8];
+  if (n < 1 || n > kOsBlock) return;
   // A local peak is lifted to the top of the parabola through its neighbours.
   auto lift = [](__m256 a, __m256 m, __m256 z) {
     __m256 am = _mm256_andnot_ps(kSign, m), top = _mm256_and_ps(_mm256_cmp_ps(am, _mm256_andnot_ps(kSign, a), _CMP_GE_OQ), _mm256_cmp_ps(am, _mm256_andnot_ps(kSign, z), _CMP_GE_OQ)), e = _mm256_sub_ps(a, z), q = _mm256_andnot_ps(kSign, _mm256_sub_ps(_mm256_add_ps(m, m), _mm256_add_ps(a, z)));
