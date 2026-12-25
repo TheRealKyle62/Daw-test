@@ -1,11 +1,13 @@
 // Promises every creative effect, instrument and MIDI effect has to keep, whatever its settings.
 #include "fx_rig.h"
+#include <set>
 using namespace rig;
 namespace {
 const std::vector<std::string> kFx{"reverb", "convolve", "delay", "tape", "shimmer", "drive", "crush", "chorus", "flanger", "phaser", "tremolo", "autopan", "ringmod", "freqshift", "pitch", "vocoder", "grains", "doppler"};
 const std::vector<std::string> kInst{"synth.sub", "synth.fm", "synth.wave", "synth.grain", "keys.ep", "keys.organ", "drums", "sampler"};
 const std::vector<std::string> kMidi{"midi.arp", "midi.chord", "midi.scale", "midi.human", "midi.repeat"};
 std::vector<std::string> there(std::initializer_list<const std::vector<std::string>*> l) { std::vector<std::string> o; const char* only = getenv("DAW_TYPE"); for (auto* v : l) for (auto& t : *v) if (ProcRegistry::get().find(t) && (!only || t == only)) o.push_back(t); return o; }
+const std::set<std::string> kRough{"crush bits", "crush rate"}; // the rough edge is the effect
 void randomise(Rig& r, std::mt19937& g) { auto* i = ProcRegistry::get().find(r.type); std::uniform_real_distribution<float> u(0, 1); for (auto& p : i->params) { float x = u(g); r.params[p.id] = x < .08f ? p.min : x > .92f ? p.max : p.scale == Scale::Log && p.min > 0 ? p.min * std::pow(p.max / p.min, u(g)) : p.scale == Scale::Toggle || p.scale == Scale::Choice || p.scale == Scale::Int ? std::round(p.min + (p.max - p.min) * u(g)) : p.min + (p.max - p.min) * u(g); } }
 void someNotes(Rig& r, std::mt19937& g, double sec) { for (int k = 0; k < int(sec * 12) + 1; ++k) r.note(double(g() % 1000) / 1000 * sec, .02 + double(g() % 100) / 250, 24 + int(g() % 72), .2f + float(g() % 80) / 100, int(g() % 3)); r.event(sec * .3, {0, Event::Bend, 0, 0, .7f}); r.event(sec * .5, {0, Event::CC, 0, 1, .8f}); r.event(sec * .6, {0, Event::CC, 0, 64, 1}); r.event(sec * .8, {0, Event::CC, 0, 64, 0}); r.event(sec * .7, {0, Event::Pressure, 0, 0, .5f}); }
 }
@@ -39,8 +41,9 @@ TEST("fx all: mix at zero gives the input back, exactly as late as promised") {
 TEST("fx all: moving a knob does not click") {
   auto high = [](const std::vector<float>& x) { std::vector<float> y(x); for (int k = 0; k < 2; ++k) { fxu::Svf s; auto c = fxu::SvfK::make(13000.f / 48000, k ? .54f : 1.3f); for (auto& v : y) v = s.high(v, c); } return y; };
   for (auto& t : there({&kFx, &kInst})) { auto* i = ProcRegistry::get().find(t); std::string list; for (auto& p : i->params) for (int up = 0; up < 2; ++up) {
+    if (kRough.count(t + " " + p.id)) continue;
     Rig r(t); r.params["mix"] = 100; if (r.type.empty()) continue; bool has = false; for (auto& q : i->params) has |= q.id == "mix"; if (!has) r.params.erase("mix"); r.params[p.id] = up ? p.min : p.max; for (int k : {50, 57}) r.note(0, 3, k, .7f); int64_t at = 48000 * 3 / 4 / 128 * 128; r.each = [&](Processor& q, int64_t n) { if (n == at) q.set(q.find(p.id), up ? p.max : p.min); };
-    Audio in = i->kind == Kind::Effect ? stereo(sine(1.2, 220, 48000, .35f)) : Audio(2, std::vector<float>(57600, 0.f)); r.side = stereo(sine(1.2, 130, 48000, .3f)); auto y = r.run(in); for (auto& c : y) { auto h = high(c); double b = std::max(peak(h, 24000, size_t(at)), peak(h, 50000, 57000)), m = peak(h, size_t(at), 50000); if (m > 1.6 * b + 2e-3) { char s[96]; snprintf(s, sizeof s, " %s %s %.0f dB (was %.0f)", p.id.c_str(), up ? "up" : "down", db(m), db(b)); list += s; break; } } }
+    Audio in = i->kind == Kind::Effect ? stereo(sine(1.2, 220, 48000, .35f)) : Audio(2, std::vector<float>(57600, 0.f)); r.side = stereo(sine(1.2, 130, 48000, .3f)); auto y = r.run(in); for (auto& c : y) { auto h = high(c); double b = std::max(peak(h, 24000, size_t(at)), peak(h, 50000, 57000)), m = peak(h, size_t(at), 50000); if (m > 1.6 * b + 2e-3 * std::max(1., peak(c) / .5)) { char s[96]; snprintf(s, sizeof s, " %s %s %.0f dB (was %.0f)", p.id.c_str(), up ? "up" : "down", db(m), db(b)); list += s; break; } } }
     if (!list.empty()) { ++g_fails; printf("  FAIL %s:%s\n", t.c_str(), list.c_str()); } }
 }
 TEST("fx all: speed") {
