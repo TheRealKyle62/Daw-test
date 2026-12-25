@@ -42,15 +42,6 @@ static void eachDest(const Session& s, const Track& t, const std::function<void(
   else if (t.out) f(t.out);
   for (auto& x : t.sends) f(x.dest);
 }
-bool wouldFeedBack(const Session& s, Id from, Id to) {
-  std::set<Id> seen; std::vector<Id> q{to};
-  while (!q.empty()) {
-    Id a = q.back(); q.pop_back(); if (!a || !seen.insert(a).second) continue; if (a == from) return true;
-    if (auto* t = s.track(a)) eachDest(s, *t, [&](Id d) { q.push_back(d); });
-    for (auto& t : s.tracks) for (auto& i : t->inserts) if (i.side == a) q.push_back(t->id);
-  }
-  return false;
-}
 void panMatrix(int sc, int dc, float pan, float law, float m[kMaxCh][kMaxCh]) {
   for (int a = 0; a < kMaxCh; ++a) for (int b = 0; b < kMaxCh; ++b) m[a][b] = 0;
   pan = std::clamp(pan, -1.f, 1.f);

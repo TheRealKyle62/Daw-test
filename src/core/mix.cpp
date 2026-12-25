@@ -47,7 +47,7 @@ std::vector<Id> loopThrough(const Session& s, Id from, Id to) {
   }
   return {};
 }
-// wouldFeedBack is defined with the engine until its rewrite lands (next commit)
+bool wouldFeedBack(const Session& s, Id from, Id to) { return !loopThrough(s, from, to).empty(); }
 std::set<Id> feeders(const Session& s, Id track) {
   Graph prev; connect(s, [&](Id a, Id b) { prev[b].push_back(a); }); std::set<Id> seen; std::vector<Id> q{track};
   while (!q.empty()) { Id a = q.back(); q.pop_back(); if (auto f = prev.find(a); f != prev.end()) for (Id b : f->second) if (seen.insert(b).second) q.push_back(b); }
