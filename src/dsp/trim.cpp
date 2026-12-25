@@ -1,5 +1,6 @@
 // Trim: gain, polarity, channel swap and mono. Also the model for how to write an effect.
 #include "dsp/processor.h"
+#include "dsp/common/smooth.h"
 #include "core/model.h"
 #include <algorithm>
 namespace daw {
@@ -13,20 +14,20 @@ public:
     return i;
   }
   Trim() : Processor(describe()) {}
-  void prepare(double, int) override { reset(); }
+  void prepare(double rate, int) override { for (auto& m : m_) m.setTime(.01, rate); reset(); }
   void reset() override { fresh_ = true; }
-  void process(Block& b) override {
-    float g = get(Gain) <= -96 ? 0.f : dbToGain(get(Gain)); if (fresh_) { last_ = g; fresh_ = false; }
-    if (b.channels >= 2) {
-      if (on(Swap)) std::swap_ranges(b.ch[0], b.ch[0] + b.frames, b.ch[1]);
-      if (on(Mono)) for (int n = 0; n < b.frames; ++n) b.ch[0][n] = b.ch[1][n] = 0.5f * (b.ch[0][n] + b.ch[1][n]);
+  void process(Block& b) override { // every switch is a gain in a small mixing matrix, and gains glide, so nothing clicks
+    float g = get(Gain) <= -96 ? 0.f : dbToGain(get(Gain)), l = on(FlipL) ? -g : g, r = on(FlipR) ? -g : g, a = 1, x = 0; if (on(Mono)) a = x = .5f; else if (on(Swap)) { a = 0; x = 1; } if (b.channels < 2) { a = 1; x = 0; }
+    const float to[5] = {l * a, l * x, r * x, r * a, g}; bool move = false; for (int k = 0; k < 5; ++k) { m_[k].target(to[k]); if (fresh_) m_[k].snap(to[k]); move |= m_[k].moving(); } fresh_ = false;
+    for (int at = 0; at < b.frames;) {
+      const int n = std::min(b.frames - at, 64); float q[5][64]; if (move) for (int k = 0; k < 5; ++k) m_[k].fill(q[k], n); float* L = b.ch[0] + at;
+      if (b.channels < 2) { if (move) for (int i = 0; i < n; ++i) L[i] *= q[0][i]; else for (int i = 0; i < n; ++i) L[i] *= to[0]; }
+      else { float* R = b.ch[1] + at; if (move) for (int i = 0; i < n; ++i) { float u = L[i], v = R[i]; L[i] = u * q[0][i] + v * q[1][i]; R[i] = u * q[2][i] + v * q[3][i]; } else for (int i = 0; i < n; ++i) { float u = L[i], v = R[i]; L[i] = u * to[0] + v * to[1]; R[i] = u * to[2] + v * to[3]; } }
+      for (int c = 2; c < b.channels; ++c) { float* y = b.ch[c] + at; if (move) for (int i = 0; i < n; ++i) y[i] *= q[4][i]; else for (int i = 0; i < n; ++i) y[i] *= g; } at += n;
     }
-    float d = (g - last_) / float(b.frames);
-    for (int c = 0; c < b.channels; ++c) { float s = (c == 0 && on(FlipL)) || (c == 1 && on(FlipR)) ? -1.f : 1.f; float* x = b.ch[c]; for (int n = 0; n < b.frames; ++n) x[n] *= s * (last_ + d * float(n + 1)); }
-    last_ = g;
   }
 private:
-  float last_ = 1; bool fresh_ = true;
+  dsp::Smooth m_[5]; bool fresh_ = true;
 };
 REGISTER_PROC(Trim)
 } // namespace daw
