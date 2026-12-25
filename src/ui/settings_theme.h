@@ -2,6 +2,7 @@
 // Colours, sizes, tooltips and a few small controls shared by the screens. Read theme() while drawing and it follows the chosen theme.
 #include "app/app.h"
 #include "imgui.h"
+#include <string>
 namespace daw::ui {
 struct Theme {
   bool dark = true;
@@ -25,6 +26,7 @@ enum class Icon { Zero, Back, Stop, Play, Forward, End, Record, Loop, Click, Cou
 bool iconButton(const char* id, const char* name, Icon icon, ImVec2 size, bool lit = false, ImU32 colour = 0, bool enabled = true);
 void drawIcon(ImDrawList* d, Icon icon, ImVec2 centre, float r, ImU32 colour);
 void clipText(ImDrawList* d, ImVec2 a, ImVec2 b, ImU32 colour, const std::string& text, float align = 0, ImFont* font = nullptr, float size = 0); // one line, cut with an ellipsis. align 0..1
+bool textBox(const char* id, const char* hint, std::string& text, ImGuiInputTextFlags flags = 0);
 void announce(App& app, const std::string& text);              // for screen readers and the status line
 const std::string& announced();
 } // namespace daw::ui

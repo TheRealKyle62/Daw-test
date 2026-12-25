@@ -73,6 +73,10 @@ void drawIcon(ImDrawList* d, Icon i, ImVec2 c, float r, ImU32 col) {
   case Icon::Speaker: d->AddRectFilled({c.x - r, c.y - r * .35f}, {c.x - r * .5f, c.y + r * .35f}, col); d->AddQuadFilled({c.x - r * .5f, c.y - r * .35f}, {c.x + r * .1f, c.y - r * .9f}, {c.x + r * .1f, c.y + r * .9f}, {c.x - r * .5f, c.y + r * .35f}, col); d->PathArcTo({c.x + r * .1f, c.y}, r * .75f, -.8f, .8f, 10); d->PathStroke(col, 0, t); break;
   }
 }
+bool textBox(const char* id, const char* hint, std::string& text, ImGuiInputTextFlags flags) { // grows with what is typed
+  text.reserve(std::max<size_t>(text.capacity(), 32));
+  return ImGui::InputTextWithHint(id, hint, text.data(), text.capacity() + 1, flags | ImGuiInputTextFlags_CallbackResize, [](ImGuiInputTextCallbackData* d) { if (d->EventFlag == ImGuiInputTextFlags_CallbackResize) { auto& s = *static_cast<std::string*>(d->UserData); s.resize(size_t(d->BufTextLen)); d->Buf = s.data(); } return 0; }, &text);
+}
 static std::string g_said; void announce(App&, const std::string& text) { g_said = text; }
 const std::string& announced() { return g_said; }
 } // namespace daw::ui
