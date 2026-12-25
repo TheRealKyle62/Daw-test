@@ -21,4 +21,12 @@ bool storeAudio(const std::string& folder, const std::string& name, const float*
   char hx[20]; snprintf(hx, sizeof hx, "%016llx", (unsigned long long)hashBytes(x, size_t(frames * ch) * 4)); Json j = metaToJson(meta, rate, rate); if (!j.isObj()) j = Json::object(); out.media = {}; out.media.name = name; out.media.path = w.path; out.media.channels = ch; out.media.rate = rate; out.media.frames = frames; out.media.stamp = meta.stamp; out.media.meta = j.set("print", std::string(hx)); return true;
 }
 Id addMedia(Session& s, MediaPool& pool, const Imported& i) { auto m = std::make_shared<Media>(i.media); m->id = s.newId(); Id id = m->id; if (i.pcm) pool.put(id, i.pcm); s.media.push_back(std::move(m)); return id; }
+std::vector<Id> placeAudio(Session& s, MediaPool& pool, const std::vector<Imported>& files, const PlaceOptions& o) {
+  static const uint32_t colours[] = {0xff6a9fb5, 0xff79ad74, 0xffd3a05b, 0xffb06a8a, 0xff8f7fc4, 0xff5fae9b, 0xffd0785a, 0xffb8b06a}; std::vector<Id> made; Id track = o.track; int64_t at = o.at; const int64_t day = std::llround(86400 * s.rate), zero = frameToSamples(s.startFrame, s.rate, s.fps);
+  for (auto& f : files) {
+    Id m = addMedia(s, pool, f); if (o.where == PlaceOptions::ListOnly) continue; auto* t = s.track(track); if (o.where == PlaceOptions::NewTracks || !t || t->kind != TrackKind::Audio) { Track n; n.name = f.media.name; n.channels = f.media.channels; n.color = colours[s.tracks.size() % 8]; int before = -1; for (size_t k = 0; k < s.tracks.size(); ++k) if (s.tracks[k]->kind == TrackKind::Master) before = int(k); if (t && s.trackIndex(track) >= 0) before = s.trackIndex(track) + 1; track = s.add(std::move(n), before).id; }
+    Clip c; c.id = s.newId(); c.media = m; c.name = f.media.name; c.len = f.media.frames; c.start = o.where == PlaceOptions::OneTrack ? at : o.at; if (o.byStamp && f.media.stamp >= 0) { int64_t p = f.media.stamp - zero % day; if (p < -day / 2) p += day; if (p >= 0) c.start = p; } at = c.end(); auto& clips = s.edit(track)->clips(); clips.push_back(c); sortClips(clips); made.push_back(c.id);
+  }
+  return made;
+}
 } // namespace daw

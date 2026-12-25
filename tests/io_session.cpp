@@ -2,6 +2,7 @@
 #include "io/demo.h"
 #include "io/import.h"
 #include "io/session_file.h"
+#include "io/templates.h"
 #include "test.h"
 #include <cstring>
 #include <numbers>
@@ -40,4 +41,12 @@ TEST("io session: importing converts, keeps the stamp and says what it did") {
   Imported i, j; CHECK(importAudio(w.path, {kDir + "/Audio", 48000, ""}, i, &e)); CHECK(i.media.frames == 48000 && i.media.stamp == 480000 && i.media.meta["loops"].arr()[0].arr()[1].i() == 48000 && !i.note.empty()); CHECK(i.pcm && i.pcm->rate == 48000); if (i.pcm) CHECK_NEAR(i.pcm->data[2 * 24000 + 0], .5 * std::sin(2 * std::numbers::pi * 440 * .5), 1e-4);
   CHECK(importAudio(w.path, {kDir + "/Audio", 48000, ""}, j, &e) && j.media.path != i.media.path && j.media.meta["print"].s() == i.media.meta["print"].s()); CHECK(!importAudio(w.path, {kDir + "/Audio", 48000, ""}, j, &e, [](double) { return false; })); CHECK(listFolder(kDir + "/Audio", false, true).size() == 2); // nothing left behind
   CHECK(storeAudio(kDir + "/Audio", "Made: here", v.data(), 2, 100, 48000, j, &e) && fileName(j.media.path) == "Made- here.wav"); Session s; MediaPool p; Id id = addMedia(s, p, j); CHECK(p.get(id) && s.findMedia(id)->frames == 100);
+}
+TEST("io session: placing files on tracks, by order and by timestamp") {
+  MediaPool p; Session s; s.startFrame = 25 * 3600; Track m; m.kind = TrackKind::Master; s.add(m); std::vector<Imported> f(3); for (int k = 0; k < 3; ++k) { f[size_t(k)].media.name = "F" + std::to_string(k); f[size_t(k)].media.channels = 1; f[size_t(k)].media.frames = 1000; f[size_t(k)].media.stamp = int64_t(3600 + k) * 48000; }
+  CHECK(placeAudio(s, p, f, {PlaceOptions::NewTracks, 0, 500, false}).size() == 3); CHECK(s.tracks.size() == 4 && s.tracks.back()->kind == TrackKind::Master && s.tracks[0]->name == "F0" && s.tracks[2]->clips()[0].start == 500); Id t = s.tracks[0]->id; placeAudio(s, p, f, {PlaceOptions::OneTrack, t, 5000, false}); auto& c = s.track(t)->clips(); CHECK(c.size() == 4 && c[3].start == 7000);
+  Id q = placeAudio(s, p, f, {PlaceOptions::OneTrack, 0, 0, true})[2]; bool ok = false; for (auto& x : s.tracks) for (auto& y : x->clips()) ok |= y.id == q && y.start == 96000; CHECK(ok); CHECK(placeAudio(s, p, f, {PlaceOptions::ListOnly, 0, 0, false}).empty() && s.media.size() == 12);
+}
+TEST("io session: every template is a sound session") {
+  for (auto& t : templates()) { NewSession n; n.kind = t.id; n.rate = 96000; Session s; std::string e; CHECK(makeSession(n, s, &e)); CHECK(s.rate == 96000 && s.tempo->rate() == 96000); auto before = s.toJson().dump(); tidySession(s); CHECK(s.toJson().dump() == before); } removeFolder(kDir); MediaPool p; Session d = makeDemoSession(p); std::string e; CHECK(saveTemplate(d, kDir, "Mine", &e)); auto l = templates(kDir); CHECK(l.back().own && l.back().name == "Mine"); NewSession n; n.kind = l.back().id; n.rate = 96000; Session s; CHECK(makeSession(n, s, &e)); CHECK(s.tracks.size() == d.tracks.size() && s.media.empty() && s.end() == 0 && s.markers[1].t == 2 * d.markers[1].t); n.kind = "zzz"; CHECK(!makeSession(n, s, &e));
 }

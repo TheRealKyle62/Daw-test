@@ -1,0 +1,27 @@
+#include "io/templates.h"
+#include "io/session_file.h"
+#include <cmath>
+namespace daw {
+std::vector<TemplateInfo> templates(const std::string& dir) {
+  std::vector<TemplateInfo> v{{"blank", "Blank", "A master and nothing else"}, {"music", "Music", "Drums, bass, guitar, keys and vocals, with a reverb and a delay"}, {"podcast", "Podcast", "Two voices, music and effects, set up for speech"}, {"post", "Post", "Dialogue, effects, Foley and music stems. Starts at 01:00:00:00"}, {"design", "Sound design", "Layers into one bus, with space and texture sends"}};
+  if (!dir.empty()) for (auto& f : listFolder(dir, false, true)) if (fileExt(f) == "json") v.push_back({joinPath(dir, f), fileStem(f), "Your own template", true}); return v;
+}
+bool makeSession(const NewSession& n, Session& s, std::string* err) {
+  if (fileExt(n.kind) == "json") { if (!readVersion(n.kind, s, err)) return false; if (s.rate != n.rate) { double k = n.rate / s.rate; for (auto& t : s.tracks) for (auto& l : t->autos) if (!l.pts.empty()) { for (auto& e : s.edit(t->id)->autos) for (auto& p : e.pts) p.t = std::llround(double(p.t) * k); break; } for (auto& m : s.markers) { m.t = std::llround(double(m.t) * k); m.len = std::llround(double(m.len) * k); } } }
+  else {
+    s = {}; Id master = s.newId(); struct Row { const char* name; uint32_t col; TrackKind k; int ch; Id out; std::vector<std::pair<Id, float>> sends; std::vector<std::pair<const char*, const char*>> fx; }; std::vector<Row> rows; auto K = TrackKind::Audio, X = TrackKind::Aux; std::vector<std::pair<Id, Row>> list;
+    auto put = [&](Row r) { Id id = s.newId(); list.emplace_back(id, std::move(r)); return id; };
+    if (n.kind == "music") { Id room = s.newId(), echo = s.newId(), drums = s.newId(); for (const char* d : {"Kick", "Snare", "Overheads"}) put({d, 0xffd0785a, K, d[0] == 'O' ? 2 : 1, drums, {{room, -24.f}}, {}}); list.push_back({drums, {"Drum Bus", 0xffd0785a, X, 2, 0, {}, {{"buscomp", "Bus Compressor"}}}}); put({"Bass", 0xffb06a8a, K, 1, 0, {}, {{"comp", "Compressor"}}}); put({"Guitar", 0xff79ad74, K, 2, 0, {{room, -20.f}}, {}}); put({"Keys", 0xff6a9fb5, K, 2, 0, {{room, -20.f}}, {}}); put({"Lead vocal", 0xffd3a05b, K, 1, 0, {{room, -18.f}, {echo, -24.f}}, {{"eq", "EQ"}, {"comp", "Compressor"}}}); put({"Backing vocals", 0xffd3a05b, K, 2, 0, {{room, -16.f}}, {}}); list.push_back({room, {"Reverb", 0xff5fae9b, X, 2, 0, {}, {{"reverb", "Reverb"}}}}); list.push_back({echo, {"Delay", 0xff5fae9b, X, 2, 0, {}, {{"delay", "Delay"}}}}); }
+    else if (n.kind == "podcast") { Id voice = s.newId(); for (const char* d : {"Host", "Guest"}) put({d, 0xffd3a05b, K, 1, voice, {}, {{"eq", "EQ"}, {"deess", "De-esser"}, {"comp", "Compressor"}}}); list.push_back({voice, {"Voices", 0xffd3a05b, X, 2, 0, {}, {{"buscomp", "Bus Compressor"}}}}); put({"Music", 0xff6a9fb5, K, 2, 0, {}, {}}); put({"Effects", 0xff79ad74, K, 2, 0, {}, {}}); }
+    else if (n.kind == "post") { Id room = s.newId(); struct G { const char* bus; uint32_t c; std::vector<const char*> t; }; for (auto& g : std::vector<G>{{"Dialogue", 0xffd3a05b, {"Dialogue 1", "Dialogue 2", "ADR"}}, {"Effects", 0xff79ad74, {"Hard effects 1", "Hard effects 2", "Ambience"}}, {"Foley", 0xffb06a8a, {"Feet", "Moves", "Props"}}, {"Music", 0xff6a9fb5, {"Music 1", "Music 2"}}}) { Id b = s.newId(); for (auto* t : g.t) put({t, g.c, K, t[0] == 'A' && t[1] == 'm' ? 2 : t[0] == 'M' && t[1] == 'u' ? 2 : 1, b, {}, {}}); list.push_back({b, {g.bus, g.c, X, 2, 0, {}, {}}}); } list.push_back({room, {"Room", 0xff5fae9b, X, 2, 0, {}, {{"reverb", "Reverb"}}}}); }
+    else if (n.kind == "design") { Id bus = s.newId(), space = s.newId(), tex = s.newId(); for (const char* d : {"Transient", "Body", "Sweetener", "Low end", "Tail"}) put({d, 0xff8f7fc4, K, 2, bus, {{space, -96.f}, {tex, -96.f}}, {}}); list.push_back({bus, {"Design Bus", 0xff8f7fc4, X, 2, 0, {}, {{"eq", "EQ"}, {"comp", "Compressor"}}}}); list.push_back({space, {"Space", 0xff5fae9b, X, 2, bus, {}, {{"reverb", "Reverb"}}}}); list.push_back({tex, {"Texture", 0xff5fae9b, X, 2, bus, {}, {{"grains", "Granular"}}}}); }
+    else if (n.kind != "blank") { if (err) *err = "That template does not exist."; return false; }
+    for (auto& [id, r] : list) { Track t; t.id = id; t.name = r.name; t.color = r.col; t.kind = r.k; t.channels = r.ch; t.out = r.out; for (auto& [d, db] : r.sends) t.sends.push_back({s.newId(), d, db, 0, false, false}); for (auto& [ty, nm] : r.fx) { Insert i; i.id = s.newId(); i.type = ty; i.name = nm; t.inserts.push_back(i); } s.add(std::move(t)); }
+    Track m; m.id = master; m.name = "Master"; m.kind = TrackKind::Master; m.color = 0xffc9ced6; if (n.kind == "podcast" || n.kind == "music") { Insert i; i.id = s.newId(); i.type = "limiter"; i.name = "Limiter"; m.inserts.push_back(i); } s.add(std::move(m));
+  }
+  s.name = n.name; s.rate = n.rate; s.bits = n.bits; s.fps = n.fps; s.startFrame = n.startFrame; s.tempo = std::make_shared<TempoMap>(s.tempo->tempos(), s.tempo->meters(), n.rate); return true;
+}
+bool saveTemplate(const Session& in, const std::string& dir, const std::string& name, std::string* err) {
+  Session s = in; s.media.clear(); for (auto& t : in.tracks) { auto* x = s.edit(t->id); x->lists = {Playlist{}}; x->lists[0].id = s.newId(); x->list = 0; x->arm = x->solo = false; } s.name = name; if (!makeFolder(dir, err)) return false; return saveFile(joinPath(dir, safeName(name) + ".json"), sessionText(s), err);
+}
+} // namespace daw
