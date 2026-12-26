@@ -48,3 +48,7 @@ Not covered by any test: how it sounds to a person, real audio interfaces, real 
 ## Licence
 
 [MIT](LICENSE): use it, change it and share it, as long as the licence notice stays with it. Code from other people keeps its own terms, listed in [THIRD-PARTY.md](THIRD-PARTY.md).
+
+## Visits
+
+The live site tells its owner, in Discord, the rough location of each visit (city, region and country, worked out by Vercel from the IP address). The address itself isn't sent, stored or logged, and no cookies are used. Audio and sessions never leave the browser. See `api/visit.ts`. It does nothing in a copy of this project unless `VISIT_WEBHOOK` is set on Vercel.
