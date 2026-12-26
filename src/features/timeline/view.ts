@@ -1,11 +1,11 @@
 // Geometry shared by drawing and interaction. Rows are main tracks plus any playlist or automation rows opened beneath them.
 import { fxDef, formatParam } from '../../fx/registry';
 import { editSilent, getSession, getUI, setUI, type UIState } from '../../model/store';
-import type { Session, Track } from '../../model/types';
-/** width of the track headers, less on small screens */ export let HEAD = 236; const headFor = (w: number) => (w <= 540 ? 128 : w <= 768 ? 164 : w <= 1024 ? 200 : 236); if (typeof innerWidth === 'number') { HEAD = headFor(innerWidth); addEventListener('resize', () => { HEAD = headFor(innerWidth); }, true); }
-export const RUL = 19, SUB = 46, MINH = 22;
+import type { Session, Track } from '../../model/types'; import { isPhone } from '../../ui/device';
+/** width of the track headers, less on small screens */ export let HEAD = 236; export let RUL = 19; const headFor = (w: number) => (isPhone() ? 92 : w <= 540 ? 128 : w <= 768 ? 164 : w <= 1024 ? 200 : 236); if (typeof innerWidth === 'number') { const f = () => { HEAD = headFor(innerWidth); RUL = isPhone() ? 24 : 19; }; f(); addEventListener('resize', f, true); }
+export const SUB = 46, MINH = 22;
 export interface Row { track: Track; kind: 'main' | 'playlist' | 'lane'; key: string; pl: number; y: number; h: number; pinned: boolean }
-export const V = { scrollY: 0, w: 800, h: 400, preview: null as Session | null, ghost: null as null | { x0: number; x1: number; y: number; h: number }, live: [] as { p: number; v: number[] }[], recAt: 0 };
+export const V = { /** when a finger last scrolled, so following the playhead doesn't fight it */ hand: 0, scrollY: 0, w: 800, h: 400, preview: null as Session | null, ghost: null as null | { x0: number; x1: number; y: number; h: number }, live: [] as { p: number; v: number[] }[], recAt: 0 };
 const ls = new Set<() => void>(); export const onView = (f: () => void) => (ls.add(f), () => void ls.delete(f)); export const touch = () => ls.forEach(f => f());
 export const shown = () => V.preview ?? getSession();
 export function visibleTracks(s: Session) { const by = new Map(s.tracks.map(t => [t.id, t])); const hid = (t: Track): boolean => { let p = t.parent, n = 0; while (p && n++ < 20) { const x = by.get(p); if (!x) return false; if (x.collapsed || x.hidden) return true; p = x.parent; } return false; }; return s.tracks.filter(t => !t.hidden && !hid(t)); }

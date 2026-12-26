@@ -594,7 +594,7 @@ Each has bypass, presets, A/B, undo, sidechain where useful, and full automation
 | ✅ | UIX-08 | Edit and Mix window switch | Single key <br>[coverage](../tests/e2e/coverage.spec.ts "one key goes between the Edit and Mix windows") | 3 | A |
 | ✅ | UIX-09 | Tooltips with shortcuts | Can be turned off <br>[workspace](../tests/e2e/workspace.spec.ts "audio settings, usage and tooltips") | 1 | A |
 | 🟡 | UIX-10 | Keyboard and screen reader access | All core actions <br>_Controls are named and the shell works by keyboard. Editing the timeline with a screen reader isn't solved_ | 14 | A |
-| ✅ | UIX-11 | Touch and pen | Tablet editing, no phone editing <br>[touch](../tests/e2e/touch.spec.ts "timeline: a finger edits, two fingers scroll and pinch without editing, holding opens the menu") | 14 | B |
+| ✅ | UIX-11 | Touch and pen | Tablets use the full layout, phones have their own <br>[touch](../tests/e2e/touch.spec.ts "timeline: a finger edits, two fingers scroll and pinch without editing, holding opens the menu") | 14 | B |
 | ✅ | UIX-12 | Installable and offline | After first load <br>[offline](../tests/e2e/offline.spec.ts "installs, then opens and plays with no connection") | 14 | A |
 | ✅ | UIX-13 | Demo session, tutorial and manual | With searchable help <br>[workspace](../tests/e2e/workspace.spec.ts "demo session, manual, shortcut sheet and notes") | 14 | A |
 | ☐ | UIX-14 | Translations | Text kept separate from the start | 14 | B |

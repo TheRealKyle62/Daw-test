@@ -30,6 +30,8 @@ test('the press that closes a menu does nothing else', async ({ page }) => {
   await file.click(); await file.click(); await expect(page.getByRole('menu')).toHaveCount(0); await file.click(); await page.getByRole('button', { name: 'Edit', exact: true }).first().click(); await expect(page.getByRole('menuitem', { name: 'Undo history' })).toBeVisible();
 });
 test.describe('on a phone', () => { test.use({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
+  // the full layout, which a phone can still choose. The phone layout has mobile.spec.ts
+  test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('daw.layout', 'desktop')));
   test('a tap outside a menu or window closes it and touches nothing behind it; the picture stays open', async ({ page }) => {
     await demo(page); const state = () => page.evaluate(() => { const u = daw.getUI(); return JSON.stringify([u.selClips, u.selStart, u.selEnd, u.selTracks, daw.getSession().tracks.map((t: any) => [t.mute, t.solo])]); }); const b = (await page.getByTestId('timeline').boundingBox())!, x = b.x + b.width - 30, before = await state(); const y = b.y + b.height - 60;
     await page.getByRole('button', { name: 'Menu', exact: true }).tap(); await expect(page.getByRole('menu')).toBeVisible(); await page.touchscreen.tap(x, y); await expect(page.getByRole('menu')).toHaveCount(0); await page.waitForTimeout(500); expect(await state()).toBe(before);
