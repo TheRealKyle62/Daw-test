@@ -21,3 +21,5 @@ registerCommand(
   { id: 'fx.phase', title: 'Phase scope on the master', menu: 'Window', run: () => masterMeter('phase') },
   { id: 'fx.irmaker', title: 'Record a space for convolution reverb', menu: 'Setup', run: () => irMaker() },
 );
+// Each file in views/ registers its own plugin windows, replacing the ones above
+import.meta.glob('./views/*.tsx', { eager: true });

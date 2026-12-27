@@ -1,5 +1,6 @@
 // Mixer engine. One instance runs in the audio worklet, another in the bounce worker.
 #include "registry.h"
+#include "tap.h"
 float SR=48000;
 extern "C" {
 void* memcpy(void*d,const void*s,usize n){ asm volatile("local.get %0\nlocal.get %1\nlocal.get %2\nmemory.copy 0, 0"::"r"(d),"r"(s),"r"(n):"memory"); return d; }
@@ -31,7 +32,7 @@ EX(in_l) float* in_l(int s){return inL[okS(s)?s:0];} EX(in_r) float* in_r(int s)
 EX(bus_l) double* bus_l(int b){return busL[okB(b)?b:0];} EX(bus_r) double* bus_r(int b){return busR[okB(b)?b:0];}
 // effects
 EX(fx_new) int fx_new(int type){ for(int i=1;i<MAXFX;i++) if(!F[i]){ F[i]=makeFx(type); return F[i]?i:0; } return 0; }
-EX(fx_free) void fx_free(int h){ if(h<=0||h>=MAXFX||!F[h])return; for(int s=0;s<MAXS;s++)for(int i=0;i<NINS;i++){if(S[s].fx[i]==F[h])S[s].fx[i]=0; if(S[s].w)for(auto&f:S[s].w->fx[i])if(f==F[h])f=0;} delete (Pads*)F[h]->pads; delete F[h];F[h]=0; }
+EX(fx_free) void fx_free(int h){ if(h<=0||h>=MAXFX||!F[h])return; for(int s=0;s<MAXS;s++)for(int i=0;i<NINS;i++){if(S[s].fx[i]==F[h])S[s].fx[i]=0; if(S[s].w)for(auto&f:S[s].w->fx[i])if(f==F[h])f=0;} delete (Pads*)F[h]->pads; delete F[h]->tap; delete F[h];F[h]=0; }
 EX(fx_param) void fx_param(int h,int i,float v){ if(okF(h))F[h]->param(i,v); }
 EX(fx_latency) int fx_latency(int h){ return okF(h)?F[h]->latency():0; }
 EX(fx_reset) void fx_reset(int h){ if(okF(h))F[h]->reset(); }
@@ -39,6 +40,8 @@ EX(fx_event) void fx_event(int h,int t,int a,float b,int off){ if(okF(h))F[h]->e
 EX(fx_data) void fx_data(int h,int slot,const float*p,int len,int ch){ if(okF(h))F[h]->data(slot,p,len,ch); }
 EX(fx_gr) float fx_gr(int h){ return okF(h)?F[h]->gr:0; }
 static int vlen; EX(fx_viz) float* fx_viz(int h){ vlen=0; return okF(h)?F[h]->viz(&vlen):0; } EX(fx_viz_len) int fx_viz_len(){return vlen;}
+EX(fx_tap) void fx_tap(int h,int on){ if(!okF(h))return; if(on&&!F[h]->tap)F[h]->tap=new Tap(); else if(!on&&F[h]->tap){delete F[h]->tap;F[h]->tap=0;} }
+EX(fx_tap_data) float* fx_tap_data(int h){ return okF(h)&&F[h]->tap?F[h]->tap->calc():0; }
 EX(fx_process) void fx_process(int h,float*L,float*R,float*a,float*b,int n){ if(okF(h)&&n>0)F[h]->process(L,R,a,b,n); } // direct access for offline clip processing and tests
 // graph
 EX(strip_set) void strip_set(int s,int src,int idx,int out,int vca,int mono,int lat,int inDelay,int outDelay){ if(!okS(s))return; if((src==SRC_BUS||src==SRC_MASTER)&&!okB(idx))src=SRC_NONE; out=inB(out); if(!okS(vca))vca=-1; Strip&t=S[s]; if(!t.used){t.init=false;} t.used=true;t.src=src;t.idx=idx;t.out=out;t.vca=vca;t.mono=mono;t.lat=lat;t.in.set(inDelay);t.od.set(outDelay); }
@@ -72,7 +75,7 @@ EX(process) void process(double pos,int n,int playing){
     if(t.in.d)t.in.run(L,R,L,R,n); if(t.trim!=0){float g=db2lin(t.trim);for(int i=0;i<n;i++){L[i]*=g;R[i]*=g;}}
     for(int i=0;i<NINS;i++){ Fx*f=t.fx[i]; if(!f)continue; if(t.byp[i]){ if(t.bd[i].d)t.bd[i].run(L,R,L,R,n); continue; }
       const float*a=0,*b=0; if(t.sc[i]>=0){double*bl=busL[t.sc[i]],*br=busR[t.sc[i]];for(int j=0;j<n;j++){kL[j]=(float)bl[j];kR[j]=(float)br[j];}a=kL;b=kR;}
-      f->process(L,R,a,b,n); if(f->pads)padOut(f,n);
+      if(f->tap)f->tap->in(L,R,n); f->process(L,R,a,b,n); if(f->tap)f->tap->out(L,R,n); if(f->pads)padOut(f,n);
       float sum=0;for(int j=0;j<n;j++)sum+=L[j]*0.f+R[j]*0.f; if(sum!=0||sum!=sum){memset(L,0,n*4);memset(R,0,n*4);f->reset();for(int h=1;h<MAXFX;h++)if(F[h]==f){badFx=h;break;}} }
     for(int i=0;i<NSEND;i++)if(t.s[i].bus>=0&&t.s[i].pre)doSend(t.s[i],L,R,n); if(t.lOn)listenTap(t,L,R,n,2);
     // fader, mute and pan in 32-sample ramps

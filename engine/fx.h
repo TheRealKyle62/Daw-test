@@ -3,7 +3,9 @@
 #include "mem.h"
 #define MAXB 128
 extern float SR;
+struct Tap;
 struct Fx {
+  Tap*tap=0;                  // set while its window is open: measures what goes in and out
   float gr=0;                 // gain reduction in dB (<=0) or any single meter value
   void*pads=0;                // set by the mixer when parts of an instrument have their own outputs
   virtual ~Fx(){}
